@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 [versions]
-dd-java-agent = "1.68.1"
+dd-java-agent = "1.69.0"
 flyingsaucer = "10.7.0"
-flyway = "13.12.1"
+flyway = "13.12.2"
 java = "25"
 kotlin = "2.4.21"
 ktfmt = "0.28.0"

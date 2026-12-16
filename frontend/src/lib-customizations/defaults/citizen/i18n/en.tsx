@@ -86,6 +86,7 @@ const en: Translations = {
       }
     },
     openExpandingInfo: 'Open the details',
+    openingFile: 'Opening the file…',
     errors: {
       genericGetError: 'Error fetching the requested information',
       genericGetErrorInfo:
@@ -188,7 +189,7 @@ const en: Translations = {
     cityLabel: '© City of Espoo',
     privacyPolicyLink: (
       <a
-        href="https://www.espoo.fi/en/city-espoo/data-protection"
+        href="https://www.espoo.fi/en/city-and-decision-making/data-protection/privacy-notices#early-childhood-education-and-pre-primary-education-91379"
         data-qa="footer-policy-link"
         style={{ color: colors.main.m2 }}
       >
@@ -584,14 +585,6 @@ const en: Translations = {
         failure: 'Could not save',
         NON_RESERVABLE_DAYS: 'Some of the selected days cannot be reserved'
       }
-    },
-    closedHolidayPeriodAbsence: {
-      title: (periods: FiniteDateRange[]) =>
-        `Holiday period ${periods.map((p) => p.format()).join(', ')}`,
-      warningMessage:
-        'You are marking an absence during the holiday period. This can only be canceled by contacting the staff.',
-      infoMessage:
-        'Absences marked for the holiday period can only be canceled by contacting the staff.'
     },
     incompletelyAnsweredHolidayPeriods: {
       title: (periods: FiniteDateRange[]) =>

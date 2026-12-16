@@ -86,6 +86,7 @@ const sv: Translations = {
       }
     },
     openExpandingInfo: 'Öppna detaljer',
+    openingFile: 'Öppnar filen…',
     errors: {
       genericGetError: 'Datahämtningen misslyckades',
       genericGetErrorInfo:
@@ -188,7 +189,7 @@ const sv: Translations = {
     cityLabel: '© Esbo stad',
     privacyPolicyLink: (
       <a
-        href="https://www.esbo.fi/esbo-stad/dataskydd"
+        href="https://www.espoo.fi/sv/staden-och-beslutsfattandet/dataskydd/dataskyddsbeskrivningar#smbarnspedagogik-och-frskoleundervisning-91379"
         data-qa="footer-policy-link"
         style={{ color: colors.main.m2 }}
       >
@@ -586,14 +587,6 @@ const sv: Translations = {
         failure: 'Kunde inte spara',
         NON_RESERVABLE_DAYS: 'Alla valda dagar kan inte reserveras.'
       }
-    },
-    closedHolidayPeriodAbsence: {
-      title: (periods: FiniteDateRange[]) =>
-        `Semesterperiod ${periods.map((p) => p.format()).join(', ')}`,
-      warningMessage:
-        'Du håller på att markera frånvaro under semesterperioden. Detta kan endast avbokas genom att kontakta personalen.',
-      infoMessage:
-        'Frånvaro som markerats under semesterperioden kan endast avbokas genom att kontakta personalen.'
     },
     incompletelyAnsweredHolidayPeriods: {
       title: (periods: FiniteDateRange[]) =>
