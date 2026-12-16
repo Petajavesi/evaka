@@ -9,6 +9,7 @@ import evaka.core.family.getParentships
 import evaka.core.identity.Ssn
 import evaka.core.identity.getDobFromSsn
 import evaka.core.person.getPersonById
+import evaka.core.shared.EvakaUserId
 import evaka.core.shared.PersonId
 import evaka.core.shared.async.AsyncJob
 import evaka.core.shared.async.AsyncJobRunner
@@ -95,6 +96,34 @@ class VtjSyncServiceIntegrationTest : PureJdbiTest(resetDbBeforeEach = true) {
     }
 
     @Test
+    fun `refreshing persons fetches each group and the missing relatives with one call each`() {
+        // X is a minor, A is a dependant-sync adult and C is another adult. B and Y are only in
+        // VTJ.
+        val c = person("070644-937X", "Cecilia")
+        val y = person("080622A9123", "Yrjö")
+        db.transaction { tx ->
+            tx.insert(a, DevPersonType.ADULT)
+            tx.updateLastStrongLogin(clock.now(), a.id)
+            tx.insert(c, DevPersonType.ADULT)
+            tx.insert(x, DevPersonType.CHILD)
+        }
+        MockVtjClient.reset()
+        MockVtjClient.addPersons(a, b, c, x, y)
+        MockVtjClient.addDependants(a, x, y)
+        MockVtjClient.addDependants(b, x)
+
+        VtjSyncService(MockVtjClient(), asyncJobRunner)
+            .refreshPersons(db, user.evakaUserId, clock, listOf(x.id, a.id, c.id))
+
+        assertEquals(
+            mapOf("fetchPersons" to 2, "fetchWithGuardians" to 1, "fetchWithDependants" to 1),
+            MockVtjClient.getCallCounts(),
+        )
+        assertPersons(a, b, c, x, y)
+        assertGuardians(a to x, b to x, a to y)
+    }
+
+    @Test
     fun `addSsn writes the requested SSN and the VTJ details of an adult`() {
         val person = DevPerson(ssn = null, dateOfBirth = b.dateOfBirth, firstName = "Tuntematon")
         db.transaction { it.insert(person, DevPersonType.ADULT) }
@@ -141,7 +170,7 @@ class VtjSyncServiceIntegrationTest : PureJdbiTest(resetDbBeforeEach = true) {
                     headOfChildId = person.id,
                     startDate = clock.today(),
                     endDate = x.dateOfBirth.plusYears(18).minusDays(1),
-                )
+                ),
             )
         }
 
@@ -171,7 +200,7 @@ class VtjSyncServiceIntegrationTest : PureJdbiTest(resetDbBeforeEach = true) {
                     headOfChildId = person.id,
                     startDate = LocalDate.of(2020, 1, 1),
                     endDate = LocalDate.of(2037, 12, 31),
-                )
+                ),
             )
         }
         addToVtj(vtjRecord)
@@ -187,7 +216,7 @@ class VtjSyncServiceIntegrationTest : PureJdbiTest(resetDbBeforeEach = true) {
                 2,
                 tx.createQuery {
                         sql(
-                            "SELECT count(*) FROM async_job WHERE type = 'GenerateFinanceDecisions'"
+                            "SELECT count(*) FROM async_job WHERE type = 'GenerateFinanceDecisions'",
                         )
                     }
                     .exactlyOne<Int>(),
@@ -228,17 +257,31 @@ class VtjSyncServiceIntegrationTest : PureJdbiTest(resetDbBeforeEach = true) {
 
     private val vtjClientReturningAnotherSsn =
         object : VtjClient {
-            override fun fetchPerson(query: VtjClient.DetailsQuery) =
-                VtjPerson(
-                    firstNames = "Johannes",
-                    lastName = "Karhula",
-                    ssn = Ssn.from("010199-8137"),
-                    restrictedDetails = null,
-                )
+            override fun fetchPersons(requestingUser: EvakaUserId, ssns: Set<Ssn>) =
+                ssns.associateWith {
+                    VtjPerson(
+                        firstNames = "Johannes",
+                        lastName = "Karhula",
+                        ssn = Ssn.from("010199-8137"),
+                        restrictedDetails = null,
+                    )
+                }
 
-            override fun fetchWithGuardians(query: VtjClient.DetailsQuery) = error("unused")
+            override fun fetchWithGuardians(
+                requestingUser: EvakaUserId,
+                ssns: Set<Ssn>,
+            ): Map<Ssn, VtjPersonAndGuardians> {
+                check(ssns.isEmpty())
+                return emptyMap()
+            }
 
-            override fun fetchWithDependants(query: VtjClient.DetailsQuery) = error("unused")
+            override fun fetchWithDependants(
+                requestingUser: EvakaUserId,
+                ssns: Set<Ssn>,
+            ): Map<Ssn, VtjPersonAndDependants> {
+                check(ssns.isEmpty())
+                return emptyMap()
+            }
         }
 
     private fun addToVtj(
@@ -279,7 +322,7 @@ SELECT g.social_security_number AS guardian, c.social_security_number AS child
 FROM guardian
 JOIN person g ON g.id = guardian.guardian_id
 JOIN person c ON c.id = guardian.child_id
-"""
+""",
                         )
                     }
                     .toSet { column<String>("guardian") to column<String>("child") }

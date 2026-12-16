@@ -53,7 +53,6 @@ class IncomeIntegrationTest : FullApplicationTest(resetDbBeforeEach = true) {
                         effect = it.effect,
                         data = it.data,
                         isEntrepreneur = it.isEntrepreneur,
-                        worksAtECHA = it.worksAtECHA,
                         validFrom = it.validFrom,
                         validTo = it.validTo,
                         notes = it.notes,
@@ -105,10 +104,10 @@ class IncomeIntegrationTest : FullApplicationTest(resetDbBeforeEach = true) {
                             calculateMonthlyAmount(
                                 500000,
                                 coefficientMultiplierProvider.multiplier(
-                                    IncomeCoefficient.MONTHLY_NO_HOLIDAY_BONUS
+                                    IncomeCoefficient.MONTHLY_NO_HOLIDAY_BONUS,
                                 ),
                             ),
-                        )
+                        ),
                 ),
             validFrom = LocalDate.of(2019, 1, 1),
             validTo = LocalDate.of(2019, 1, 31),
@@ -280,11 +279,11 @@ class IncomeIntegrationTest : FullApplicationTest(resetDbBeforeEach = true) {
                                     calculateMonthlyAmount(
                                         1000,
                                         coefficientMultiplierProvider.multiplier(
-                                            IncomeCoefficient.MONTHLY_NO_HOLIDAY_BONUS
+                                            IncomeCoefficient.MONTHLY_NO_HOLIDAY_BONUS,
                                         ),
                                     ),
-                                )
-                        )
+                                ),
+                        ),
                 )
 
         updateIncome(incomeId, updateRequest)

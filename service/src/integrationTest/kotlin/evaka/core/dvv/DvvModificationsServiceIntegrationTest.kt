@@ -4,6 +4,7 @@
 
 package evaka.core.dvv
 
+import evaka.core.VtjDvvMode
 import evaka.core.family.Creator
 import evaka.core.family.createParentship
 import evaka.core.family.getParentships
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 
 class DvvModificationsServiceIntegrationTest :
     DvvModificationsServiceIntegrationTestBase(resetDbBeforeEach = true) {
@@ -74,7 +76,7 @@ class DvvModificationsServiceIntegrationTest :
         val ssn = "010179-9992"
         createTestPerson(testPerson.copy(firstName = "Ville", lastName = "Vanhanimi", ssn = ssn))
         MockVtjClient.addPersons(
-            testPerson.copy(firstName = "Urkki", lastName = "Uusinimi", ssn = ssn)
+            testPerson.copy(firstName = "Urkki", lastName = "Uusinimi", ssn = ssn),
         )
 
         assertEquals(1, updatePeopleFromDvv(listOf(ssn)))
@@ -168,14 +170,14 @@ class DvvModificationsServiceIntegrationTest :
                     headOfChildId = dead.id,
                     startDate = LocalDate.of(2018, 1, 1),
                     endDate = LocalDate.of(2035, 5, 31),
-                )
+                ),
             )
             tx.insert(
                 DevFridgePartnership(
                     first = dead.id,
                     second = partner.id,
                     startDate = LocalDate.of(2018, 1, 1),
-                )
+                ),
             )
         }
 
@@ -207,7 +209,7 @@ class DvvModificationsServiceIntegrationTest :
                         "PL 10",
                         "02231",
                         "Espoo",
-                    )
+                    ),
                 ),
             )
         }
@@ -220,7 +222,7 @@ class DvvModificationsServiceIntegrationTest :
                 municipalityOfResidence = "",
                 restrictedDetailsEnabled = true,
                 restrictedDetailsEndDate = LocalDate.of(2030, 1, 1),
-            )
+            ),
         )
         updatePeopleFromDvv(listOf("020180-999Y"))
         // The mailing address period must not come back on the next nightly update
@@ -246,7 +248,7 @@ class DvvModificationsServiceIntegrationTest :
                 postalCode = "",
                 postOffice = "",
                 municipalityOfResidence = "",
-            )
+            ),
         )
         MockVtjClient.addPersons(
             testPerson.copy(
@@ -256,7 +258,7 @@ class DvvModificationsServiceIntegrationTest :
                 postOffice = "ESPOO",
                 municipalityOfResidence = "Espoo",
                 restrictedDetailsEndDate = LocalDate.of(2030, 1, 1),
-            )
+            ),
         )
         updatePeopleFromDvv(listOf("030180-999L"))
         val modifiedPerson = db.read { it.getPersonBySSN("030180-999L") }!!
@@ -279,7 +281,7 @@ class DvvModificationsServiceIntegrationTest :
                 postOffice = "ESPOO",
                 residenceCode = "abc123",
                 municipalityOfResidence = "Helsinki",
-            )
+            ),
         )
         updatePeopleFromDvv(listOf("040180-9998"))
         val modifiedPerson = db.read { it.getPersonBySSN("040180-9998") }!!
@@ -333,7 +335,7 @@ class DvvModificationsServiceIntegrationTest :
                 tx.getChildGuardians(dvvCustodian.id)
                     .mapNotNull { tx.getPersonById(it) }
                     .any { guardian -> guardian.ssn!!.value == caretaker.ssn }
-            }
+            },
         )
     }
 
@@ -358,7 +360,7 @@ class DvvModificationsServiceIntegrationTest :
                 tx.getGuardianChildIds(dvvCaretaker.id)
                     .mapNotNull { tx.getPersonById(it) }
                     .any { child -> child.ssn!!.value == custodian.ssn }
-            }
+            },
         )
     }
 
@@ -388,7 +390,7 @@ class DvvModificationsServiceIntegrationTest :
                 tx.getGuardianChildIds(dvvCaretaker.id)
                     .mapNotNull { tx.getPersonById(it) }
                     .any { child -> child.ssn!!.value == custodian.ssn }
-            }
+            },
         )
     }
 
@@ -416,6 +418,38 @@ class DvvModificationsServiceIntegrationTest :
 
         updatePeopleFromDvv(listOf(SSN))
         val updatedPerson = db.read { it.getPersonBySSN(SSN) }!!
+        assertEquals("Urkki", updatedPerson.firstName)
+        assertEquals("Uusinimi", updatedPerson.lastName)
+    }
+
+    @Test
+    fun `in the compare mode, the refresh job gets the modifications of the person and saves the VTJ result as before`() {
+        whenever(evakaEnv.vtjDvvMode).thenReturn(VtjDvvMode.COMPARE)
+        val ssn = "010179-9992"
+        createTestPerson(testPerson.copy(firstName = "Ville", lastName = "Vanhanimi", ssn = ssn))
+        MockVtjClient.addPersons(
+            testPerson.copy(firstName = "Urkki", lastName = "Uusinimi", ssn = ssn),
+        )
+        val clock =
+            MockEvakaClock(HelsinkiDateTime.of(LocalDate.of(2020, 1, 1), LocalTime.of(3, 0)))
+
+        dvvModificationsService.updatePersonsFromDvv(db, clock, listOf(ssn))
+
+        val payloads = db.read { tx ->
+            tx.createQuery { sql("SELECT payload FROM async_job WHERE type = 'UpdateFromVtj'") }
+                .toList<String>()
+                .map { jsonMapper.readValue(it, AsyncJob.UpdateFromVtj::class.java) }
+        }
+        assertEquals(
+            listOf(listOf("HENKILON_NIMI")),
+            payloads.map { job ->
+                job.modifications!!.flatMap { it.tietoryhmat }.map { it.tietoryhma }
+            },
+        )
+
+        asyncJobRunner.runPendingJobsSync(clock)
+
+        val updatedPerson = db.read { it.getPersonBySSN(ssn) }!!
         assertEquals("Urkki", updatedPerson.firstName)
         assertEquals("Uusinimi", updatedPerson.lastName)
     }

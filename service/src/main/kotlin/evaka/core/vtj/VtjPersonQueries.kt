@@ -8,11 +8,15 @@ import evaka.core.daycare.controllers.AdditionalInformation
 import evaka.core.daycare.controllers.Child
 import evaka.core.daycare.createChild
 import evaka.core.daycare.getChild
+import evaka.core.identity.Ssn
 import evaka.core.identity.getDobFromSsn
 import evaka.core.messaging.createPersonMessageAccount
 import evaka.core.person.Person
+import evaka.core.person.getDependantGuardians
+import evaka.core.person.getGuardianDependants
 import evaka.core.person.getPersonById
 import evaka.core.person.isGuardianBlocked
+import evaka.core.person.isMinor
 import evaka.core.person.lockPersonBySSN
 import evaka.core.person.replaceChildGuardians
 import evaka.core.person.replaceGuardianChildren
@@ -90,7 +94,7 @@ ON CONFLICT (social_security_number) DO UPDATE SET
     restricted_details_end_date = excluded.restricted_details_end_date,
     updated_from_vtj = excluded.updated_from_vtj
 RETURNING id, old.id IS NULL AS inserted
-"""
+""",
             )
         }
             .exactlyOne { PersonId(column("id")) to column<Boolean>("inserted") }
@@ -139,7 +143,7 @@ UPDATE person SET
     updated_from_vtj = ${bind(now)}
 WHERE id = ${bind(personId)} AND social_security_number IS NULL
 RETURNING id
-"""
+""",
             )
         }
             .exactlyOneOrNull<PersonId>() ?: throw Conflict("Person $personId already has an SSN")
@@ -182,7 +186,7 @@ fun Database.Transaction.applyDependants(
     val changes = replaceGuardianChildren(guardianId, allowed)
     execute {
         sql(
-            "UPDATE person SET vtj_dependants_queried = ${bind(now)} WHERE id = ${bind(guardianId)}"
+            "UPDATE person SET vtj_dependants_queried = ${bind(now)} WHERE id = ${bind(guardianId)}",
         )
     }
     logger.info {
@@ -208,7 +212,7 @@ private fun dependantSyncPerson(today: LocalDate, since: HelsinkiDateTime? = nul
         else
             Predicate {
                 where(
-                    "($it.updated >= ${bind(since)} OR $it.start_date >= ${bind(since.toLocalDate())})"
+                    "($it.updated >= ${bind(since)} OR $it.start_date >= ${bind(since.toLocalDate())})",
                 )
             }
     return Predicate {
@@ -232,7 +236,7 @@ OR EXISTS (
         ${bind(today)} BETWEEN fp.start_date AND coalesce(fp.end_date, 'infinity') AND
         ${predicate(fridgeRowSince.forTable("fp"))}
 )
-"""
+""",
         )
     }
 }
@@ -254,22 +258,121 @@ AND (
           AND a.status NOT IN ('ACTIVE', 'REJECTED', 'CANCELLED', 'TERMINATED', 'DEPRECATED')
     )
 )
-"""
+""",
     )
 }
 
-fun Database.Read.isDependantSyncPerson(personId: PersonId, today: LocalDate): Boolean =
-    createQuery {
+data class VtjSyncPerson(
+    val id: PersonId,
+    val ssn: Ssn?,
+    val dateOfBirth: LocalDate,
+    val vtjGuardiansQueried: HelsinkiDateTime?,
+    val vtjDependantsQueried: HelsinkiDateTime?,
+    val dependantSync: Boolean,
+)
+
+fun Database.Read.getVtjSyncPersons(
+    personIds: Collection<PersonId>,
+    today: LocalDate,
+): List<VtjSyncPerson> = createQuery {
+    sql(
+        """
+SELECT
+    p.id,
+    p.social_security_number AS ssn,
+    p.date_of_birth,
+    p.vtj_guardians_queried,
+    p.vtj_dependants_queried,
+    (${predicate(dependantSyncPerson(today).forTable("p"))}) AS dependant_sync
+FROM person p
+WHERE p.id = ANY(${bind(personIds)})
+""",
+    )
+}
+    .toList()
+
+fun Database.Read.getVtjSyncPerson(personId: PersonId, today: LocalDate) =
+    getVtjSyncPersons(listOf(personId), today).singleOrNull()
+
+/**
+ * The VTJ data of a person as eVaka stores it. [guardians] and [dependants] are null when eVaka
+ * does not sync them for the person. [blockedRelatives] are the guardians and dependants that eVaka
+ * never adds.
+ */
+data class StoredVtjPerson(
+    val ssn: Ssn,
+    val firstName: String,
+    val lastName: String,
+    val language: String,
+    val dateOfDeath: LocalDate?,
+    val restrictedDetailsEnabled: Boolean,
+    val restrictedDetailsEndDate: LocalDate?,
+    val streetAddress: String,
+    val postalCode: String,
+    val postOffice: String,
+    val residenceCode: String,
+    val municipalityOfResidence: String,
+    val addressPeriods: Set<AddressPeriodRow>,
+    val guardians: Set<Ssn>?,
+    val dependants: Set<Ssn>?,
+    val blockedRelatives: Set<Ssn>,
+)
+
+fun Database.Read.getStoredVtjPerson(personId: PersonId, today: LocalDate): StoredVtjPerson? {
+    val syncPerson = getVtjSyncPerson(personId, today) ?: return null
+    val ssn = syncPerson.ssn ?: return null
+    val person = getPersonById(personId) ?: return null
+    val addressPeriods = createQuery {
         sql(
             """
-SELECT EXISTS (
-    SELECT FROM person p
-    WHERE p.id = ${bind(personId)} AND ${predicate(dependantSyncPerson(today).forTable("p"))}
-)
-"""
+SELECT type, valid_during, street_address, postal_code, post_office
+FROM person_address_period
+WHERE person_id = ${bind(personId)}
+""",
         )
     }
-    .exactlyOne()
+        .toSet<AddressPeriodRow>()
+    val blockedRelatives = createQuery {
+        sql(
+            """
+SELECT p.social_security_number
+FROM guardian_blocklist b
+JOIN person p ON p.id = b.guardian_id
+WHERE b.child_id = ${bind(personId)} AND p.social_security_number IS NOT NULL
+UNION
+SELECT p.social_security_number
+FROM guardian_blocklist b
+JOIN person p ON p.id = b.child_id
+WHERE b.guardian_id = ${bind(personId)} AND p.social_security_number IS NOT NULL
+""",
+        )
+    }
+        .toSet<Ssn>()
+    return StoredVtjPerson(
+        ssn = ssn,
+        firstName = person.firstName,
+        lastName = person.lastName,
+        language = person.language ?: "",
+        dateOfDeath = person.dateOfDeath,
+        restrictedDetailsEnabled = person.restrictedDetailsEnabled,
+        restrictedDetailsEndDate = person.restrictedDetailsEndDate,
+        streetAddress = person.streetAddress,
+        postalCode = person.postalCode,
+        postOffice = person.postOffice,
+        residenceCode = person.residenceCode,
+        municipalityOfResidence = person.municipalityOfResidence,
+        addressPeriods = addressPeriods,
+        guardians =
+            if (isMinor(syncPerson.dateOfBirth, today))
+                getDependantGuardians(personId).mapNotNull { it.ssn }.toSet()
+            else null,
+        dependants =
+            if (syncPerson.dependantSync)
+                getGuardianDependants(personId).mapNotNull { it.ssn }.toSet()
+            else null,
+        blockedRelatives = blockedRelatives,
+    )
+}
 
 /** Clears the marker of a person who is no longer a dependant-sync person. */
 fun Database.Transaction.clearStaleDependantsSynced(
@@ -281,7 +384,7 @@ fun Database.Transaction.clearStaleDependantsSynced(
 UPDATE person p SET vtj_dependants_queried = NULL
 WHERE p.vtj_dependants_queried < ${bind(olderThan)}
   AND NOT (${predicate(dependantSyncPerson(today).forTable("p"))})
-"""
+""",
     )
 }
     .executeAndReturnCount()
@@ -323,7 +426,7 @@ FROM (
 GROUP BY id
 ORDER BY min(priority), id
 LIMIT ${bind(limit)}
-"""
+""",
         )
     }
         .toList()
@@ -358,7 +461,7 @@ SELECT
         SELECT count(*) FROM person p
         WHERE ${predicate(dependantsNotSynced(today, since = null).forTable("p"))}
     ) AS dependant_sync_backlog
-"""
+""",
         )
     }
         .exactlyOne()
@@ -409,10 +512,10 @@ private fun Database.Transaction.applyMailingAddress(
 
 private fun VtjPerson.prefersSwedish(): Boolean = nativeLanguage?.code == "sv"
 
-private fun PersonAddress.streetAddressByLanguage(swedish: Boolean): String =
+fun PersonAddress.streetAddressByLanguage(swedish: Boolean): String =
     streetAddressSe?.takeIf { swedish && it.isNotEmpty() } ?: streetAddress ?: ""
 
-private fun PersonAddress.postOfficeByLanguage(swedish: Boolean): String =
+fun PersonAddress.postOfficeByLanguage(swedish: Boolean): String =
     postOfficeSe?.takeIf { swedish && it.isNotEmpty() } ?: postOffice ?: ""
 
 private fun VtjPerson.municipalityOfResidenceByLanguage(): String =

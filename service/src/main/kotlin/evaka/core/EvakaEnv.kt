@@ -39,6 +39,7 @@ data class EvakaEnv(
     val sfiEnabled: Boolean,
     val vtjEnabled: Boolean,
     val vtjMockUrl: String,
+    val vtjDvvMode: VtjDvvMode,
     val webPushEnabled: Boolean,
     val jamixEnabled: Boolean,
     val aromiEnabled: Boolean,
@@ -71,7 +72,7 @@ data class EvakaEnv(
         fun fromEnvironment(env: Environment): EvakaEnv {
             Nightly.configureNightlyTime(
                 env.lookup<String?>("evaka.nightly_job_run_time")?.let { LocalTime.parse(it) }
-                    ?: LocalTime.of(0, 10)
+                    ?: LocalTime.of(0, 10),
             )
             return EvakaEnv(
                 koskiEnabled = env.lookup("evaka.integration.koski.enabled") ?: false,
@@ -79,6 +80,7 @@ data class EvakaEnv(
                 vtjEnabled = env.lookup("evaka.integration.vtj.enabled") ?: false,
                 vtjMockUrl =
                     env.lookup("evaka.integration.vtj.mock_url") ?: "http://localhost:9090",
+                vtjDvvMode = env.lookup("evaka.integration.vtj.dvv_mode") ?: VtjDvvMode.OFF,
                 webPushEnabled = env.lookup("evaka.web_push.enabled") ?: false,
                 jamixEnabled = env.lookup("evaka.integration.jamix.enabled") ?: false,
                 aromiEnabled = env.lookup("evaka.integration.aromi.enabled") ?: false,
@@ -125,7 +127,7 @@ data class EvakaEnv(
                 webAuthnOrigin = env.lookup("evaka.webauthn.origin"),
                 staffAttendanceDriftMinutes =
                     Duration.ofMinutes(
-                        env.lookup("evaka.integration.staff_attendance_drift_minutes") ?: 5
+                        env.lookup("evaka.integration.staff_attendance_drift_minutes") ?: 5,
                     ),
                 decisionReasoningGenericRemovalEnabled =
                     env.lookup("evaka.decision_reasoning.generic_removal_enabled") ?: false,
@@ -364,7 +366,7 @@ data class VtjXroadEnv(
                             password =
                                 Sensitive(
                                     env.lookup("evaka.integration.vtj.xroad.trust_store.password")
-                                        ?: ""
+                                        ?: "",
                                 ),
                         )
                     },
@@ -379,7 +381,7 @@ data class VtjXroadEnv(
                             password =
                                 Sensitive(
                                     env.lookup("evaka.integration.vtj.xroad.key_store.password")
-                                        ?: ""
+                                        ?: "",
                                 ),
                         )
                     },
@@ -561,7 +563,7 @@ data class ScheduledJobsEnv<T : Enum<T>>(val jobs: Map<T, ScheduledJobSettings>)
                                 ?: default.schedule,
                         retryCount = env.lookup("$envPrefix.retry_count") ?: default.retryCount,
                     )
-                }
+                },
             )
     }
 }
@@ -583,7 +585,7 @@ data class CitizenCalendarEnv(val calendarOpenBeforePlacementDays: Int) {
         fun fromEnvironment(env: Environment): CitizenCalendarEnv {
             return CitizenCalendarEnv(
                 calendarOpenBeforePlacementDays =
-                    env.lookup("evaka.citizen.calendar.calendar_open_before_placement_days") ?: 30
+                    env.lookup("evaka.citizen.calendar.calendar_open_before_placement_days") ?: 30,
             )
         }
     }
@@ -748,7 +750,7 @@ data class ChildDocumentArchivalEnv(val delayDays: Int, val limit: Int) {
 
 data class DataRemovalEnv(
     /** Maximum number of entries to delete *per data type*. */
-    val limit: Int
+    val limit: Int,
 ) {
     companion object {
         fun fromEnvironment(env: Environment) =
@@ -756,9 +758,19 @@ data class DataRemovalEnv(
     }
 }
 
+/** How eVaka uses the basic info query of the DVV modifications service instead of VTJ SOAP */
+enum class VtjDvvMode {
+    OFF,
+    /**
+     * Queries use SOAP, and their results are compared with the basic info query. A refresh caused
+     * by DVV modifications is compared with the result of applying the modifications.
+     */
+    COMPARE,
+}
+
 data class VtjSyncEnv(
     /** Maximum number of persons that the nightly sync job plans a VTJ sync for. */
-    val limit: Int
+    val limit: Int,
 ) {
     companion object {
         fun fromEnvironment(env: Environment) =
@@ -773,7 +785,7 @@ data class DataRetentionEnv(val personsPerNight: Int, val maxDurationPerNight: D
                 personsPerNight = env.lookup("evaka.data_retention.persons_per_night") ?: 0,
                 maxDurationPerNight =
                     Duration.ofMinutes(
-                        env.lookup("evaka.data_retention.max_minutes_per_night") ?: 60
+                        env.lookup("evaka.data_retention.max_minutes_per_night") ?: 60,
                     ),
             )
     }

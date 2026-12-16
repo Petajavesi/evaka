@@ -16,6 +16,7 @@ import evaka.core.shared.dev.DevPersonType
 import evaka.core.shared.dev.insert
 import evaka.core.shared.domain.DateRange
 import evaka.core.shared.domain.FiniteDateRange
+import evaka.core.shared.domain.RealEvakaClock
 import evaka.core.shared.domain.TimeRange
 import java.time.LocalDate
 import java.time.LocalTime
@@ -44,7 +45,7 @@ class BiCsvFormatTest : PureJdbiTest(resetDbBeforeEach = true) {
                             childId = childId,
                             date = date,
                             absenceCategory = AbsenceCategory.BILLABLE,
-                        )
+                        ),
                     )
                 }
         }
@@ -64,7 +65,7 @@ class BiCsvFormatTest : PureJdbiTest(resetDbBeforeEach = true) {
                         childId = childId,
                         date = LocalDate.of(2024, 1, 1).plusDays(i.toLong()),
                         absenceCategory = AbsenceCategory.BILLABLE,
-                    )
+                    ),
                 )
             }
         }
@@ -110,7 +111,7 @@ class BiCsvFormatTest : PureJdbiTest(resetDbBeforeEach = true) {
                             date = LocalDate.of(2024, 5, 1).plusDays(i.toLong()),
                             arrived = arrived,
                             departed = departed,
-                        )
+                        ),
                     )
                 }
         }
@@ -131,14 +132,14 @@ class BiCsvFormatTest : PureJdbiTest(resetDbBeforeEach = true) {
                     areaId = areaId,
                     name = "Daycare A",
                     mealtimeBreakfast = TimeRange(LocalTime.of(8, 0), LocalTime.of(8, 30)),
-                )
+                ),
             )
             tx.insert(
                 DevDaycare(
                     areaId = areaId,
                     name = "Daycare B",
                     mealtimeBreakfast = TimeRange(LocalTime.of(7, 15), LocalTime.of(9, 45)),
-                )
+                ),
             )
         }
         assertCsvColumnsEqual<TypedTimeRange, TextTimeRange>(
@@ -157,13 +158,13 @@ class BiCsvFormatTest : PureJdbiTest(resetDbBeforeEach = true) {
             BiQueries.StreamingCsvQuery(A::class) { tx2, _ ->
                     tx2.createQuery { sql(typedSql) }.mapTo<A>()
                 }
-                .invoke(tx, config) { it.toList() }
+                .invoke(tx, RealEvakaClock(), config) { it.toList() }
         }
         val textCsv = db.read { tx ->
             BiQueries.StreamingCsvQuery(B::class) { tx2, _ ->
                     tx2.createQuery { sql(textSql) }.mapTo<B>()
                 }
-                .invoke(tx, config) { it.toList() }
+                .invoke(tx, RealEvakaClock(), config) { it.toList() }
         }
         assertEquals(typedCsv, textCsv)
     }

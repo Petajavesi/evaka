@@ -39,7 +39,6 @@ fun Database.Transaction.insertIncome(
             effect,
             data,
             is_entrepreneur,
-            works_at_echa,
             valid_from,
             valid_to,
             notes,
@@ -53,7 +52,6 @@ fun Database.Transaction.insertIncome(
             ${bind(income.effect)},
             ${bindJson(income.data)},
             ${bind(income.isEntrepreneur)},
-            ${bind(income.worksAtECHA)},
             ${bind(income.validFrom)},
             ${bind(income.validTo)},
             ${bind(income.notes)},
@@ -64,7 +62,7 @@ fun Database.Transaction.insertIncome(
             NULL
         )
         RETURNING id
-    """
+    """,
         )
     }
 
@@ -85,7 +83,6 @@ fun Database.Transaction.updateIncome(
             effect = ${bind(income.effect)},
             data = ${bindJson(income.data)},
             is_entrepreneur = ${bind(income.isEntrepreneur)},
-            works_at_echa = ${bind(income.worksAtECHA)},
             valid_from = ${bind(income.validFrom)},
             valid_to = ${bind(income.validTo)},
             notes = ${bind(income.notes)},
@@ -93,7 +90,7 @@ fun Database.Transaction.updateIncome(
             modified_by = ${bind(modifiedBy)},
             application_id = NULL
         WHERE id = ${bind(id)}
-    """
+    """,
         )
     }
 
@@ -131,7 +128,7 @@ FROM income
 JOIN evaka_user created_by ON income.created_by = created_by.id
 JOIN evaka_user modified_by ON income.modified_by = modified_by.id
 WHERE income.id = ${bind(id)}
-"""
+""",
         )
     }
         .exactlyOneOrNull { toIncome(incomeTypesProvider.get(), coefficientMultiplierProvider) }
@@ -171,7 +168,7 @@ JOIN evaka_user modified_by ON income.modified_by = modified_by.id
 WHERE person_id = ${bind(personId)}
 AND (${bind(validAt)}::timestamp IS NULL OR tsrange(valid_from, valid_to) @> ${bind(validAt)}::timestamp)
 ORDER BY valid_from DESC
-        """
+        """,
         )
     }
         .toList { toIncome(incomeTypesProvider.get(), coefficientMultiplierProvider) }
@@ -203,7 +200,7 @@ JOIN evaka_user modified_by ON income.modified_by = modified_by.id
 WHERE
     person_id = ANY(${bind(personIds)})
     AND (valid_to IS NULL OR valid_to >= ${bind(from)})
-"""
+""",
         )
     }
         .toList { toIncome(incomeTypesProvider.get(), coefficientMultiplierProvider) }
@@ -233,7 +230,7 @@ fun Database.Transaction.endEarlierOverlappingIncome(
                 AND valid_from < ${bind(period.start)}
                 AND (valid_to IS NULL OR valid_to >= ${bind(period.start)})
             RETURNING id, valid_from
-            """
+            """,
         )
     }
 
@@ -253,7 +250,6 @@ fun Row.toIncome(
         effect = column("effect"),
         data = data,
         isEntrepreneur = column("is_entrepreneur"),
-        worksAtECHA = column("works_at_echa"),
         validFrom = column("valid_from"),
         validTo = column("valid_to"),
         notes = column("notes"),

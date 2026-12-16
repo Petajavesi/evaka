@@ -251,7 +251,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -283,7 +283,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -316,7 +316,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -349,7 +349,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -391,7 +391,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -431,7 +431,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
     }
 
     @ParameterizedTest(
-        name = "Employee arriving 20 minutes before planned time can be marked arrived with {0}"
+        name = "Employee arriving 20 minutes before planned time can be marked arrived with {0}",
     )
     @EnumSource(names = ["OVERTIME", "JUSTIFIED_CHANGE"])
     fun testStaffArrivalBeforePlanStartWithAllowedType(type: StaffAttendanceType) {
@@ -449,7 +449,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -467,7 +467,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
     }
 
     @ParameterizedTest(
-        name = "Employee arriving 20 minutes before planned time cannot be marked arrived with {0}"
+        name = "Employee arriving 20 minutes before planned time cannot be marked arrived with {0}",
     )
     @EnumSource(names = ["PRESENT", "OTHER_WORK", "TRAINING"])
     fun testStaffArrivalBeforePlanStartWithUnallowedType(type: StaffAttendanceType) {
@@ -485,7 +485,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -518,7 +518,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -542,7 +542,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -567,7 +567,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
     }
 
     @ParameterizedTest(
-        name = "Employee arriving 20 minutes after planned time can be marked arrived with {0}"
+        name = "Employee arriving 20 minutes after planned time can be marked arrived with {0}",
     )
     @EnumSource(names = ["OTHER_WORK", "TRAINING"])
     fun testStaffArrivalAfterPlanStartWithAllowedType(type: StaffAttendanceType) {
@@ -585,7 +585,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -606,7 +606,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
     }
 
     @ParameterizedTest(
-        name = "Employee arriving 20 minutes after planned time cannot be marked arrived with {0}"
+        name = "Employee arriving 20 minutes after planned time cannot be marked arrived with {0}",
     )
     @EnumSource(names = ["PRESENT", "OVERTIME"])
     fun testStaffArrivalAfterPlanStartWithUnallowedType(type: StaffAttendanceType) {
@@ -624,7 +624,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -657,7 +657,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -690,7 +690,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -732,7 +732,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -751,7 +751,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
     }
 
     @ParameterizedTest(
-        name = "Employee departing 20 minutes before planned time can be marked departed with {0}"
+        name = "Employee departing 20 minutes before planned time can be marked departed with {0}",
     )
     @EnumSource(names = ["OTHER_WORK", "TRAINING"])
     fun testStaffDepartureBeforePlanStartWithAllowedType(type: StaffAttendanceType) {
@@ -769,7 +769,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -800,7 +800,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
 
     @ParameterizedTest(
         name =
-            "Employee departing 20 minutes before planned time cannot be marked departed with {0}"
+            "Employee departing 20 minutes before planned time cannot be marked departed with {0}",
     )
     @EnumSource(names = ["PRESENT", "OVERTIME"])
     fun testStaffDepartureBeforePlanStartWithUnallowedType(type: StaffAttendanceType) {
@@ -818,7 +818,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -853,7 +853,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -871,7 +871,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
     }
 
     @ParameterizedTest(
-        name = "Employee departing 20 minutes after planned time can be marked departed with {0}"
+        name = "Employee departing 20 minutes after planned time can be marked departed with {0}",
     )
     @EnumSource(names = ["OVERTIME", "JUSTIFIED_CHANGE"])
     fun testStaffDepartureAfterPlanStartWithAllowedType(type: StaffAttendanceType) {
@@ -889,7 +889,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -916,7 +916,8 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
     }
 
     @ParameterizedTest(
-        name = "Employee departing 20 minutes after planned time cannot be marked departed with {0}"
+        name =
+            "Employee departing 20 minutes after planned time cannot be marked departed with {0}",
     )
     @EnumSource(names = ["PRESENT", "OTHER_WORK", "TRAINING"])
     fun testStaffDepartureAfterPlanStartWithUnallowedType(type: StaffAttendanceType) {
@@ -934,7 +935,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -969,7 +970,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -1074,7 +1075,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
 
     @ParameterizedTest(
         name =
-            "Employee returning from other work cannot be marked arrived {0} minutes before the other work started"
+            "Employee returning from other work cannot be marked arrived {0} minutes before the other work started",
     )
     @ValueSource(longs = [0, 10])
     fun testStaffArrivalNotAfterOngoingOtherWorkStart(minutesBeforeOtherWorkStart: Long) {
@@ -1092,7 +1093,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     employeeId = employee.id,
                     startTime = plannedStart,
                     endTime = plannedEnd,
-                )
+                ),
             )
         }
 
@@ -1169,7 +1170,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                                 departed = null,
                                 type = StaffAttendanceType.PRESENT,
                                 hasStaffOccupancyEffect = true,
-                            )
+                            ),
                         ),
                 ),
             )
@@ -1216,7 +1217,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                                 departed = now,
                                 type = StaffAttendanceType.JUSTIFIED_CHANGE,
                                 hasStaffOccupancyEffect = false,
-                            )
+                            ),
                         ),
                 ),
             )
@@ -1272,7 +1273,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     departedAutomatically = false,
                     modifiedAt = now,
                     modifiedBy = mobileUser.evakaUserId,
-                )
+                ),
             )
         }
         val staffAttendance2Id = db.transaction { tx ->
@@ -1288,7 +1289,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                     departedAutomatically = false,
                     modifiedAt = now,
                     modifiedBy = mobileUser.evakaUserId,
-                )
+                ),
             )
         }
 
@@ -1345,7 +1346,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                             departed = null,
                             type = StaffAttendanceType.TRAINING,
                             hasStaffOccupancyEffect = false,
-                        )
+                        ),
                     ),
             )
 
@@ -1393,7 +1394,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                                 departed = now,
                                 type = StaffAttendanceType.PRESENT,
                                 hasStaffOccupancyEffect = true,
-                            )
+                            ),
                         ),
                 ),
             )
@@ -1419,7 +1420,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                                 departed = now.plusHours(2),
                                 type = StaffAttendanceType.PRESENT,
                                 hasStaffOccupancyEffect = false,
-                            )
+                            ),
                         ),
                 ),
             )
@@ -1444,7 +1445,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                             departed = null,
                             type = StaffAttendanceType.PRESENT,
                             hasStaffOccupancyEffect = true,
-                        )
+                        ),
                     ),
             )
 
@@ -1478,7 +1479,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                             departed = null,
                             type = StaffAttendanceType.PRESENT,
                             hasStaffOccupancyEffect = true,
-                        )
+                        ),
                     ),
             )
 
@@ -1544,7 +1545,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                             departed = null,
                             type = StaffAttendanceType.PRESENT,
                             hasStaffOccupancyEffect = true,
-                        )
+                        ),
                     ),
             )
 
@@ -1590,7 +1591,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                             departed = null,
                             type = StaffAttendanceType.PRESENT,
                             hasStaffOccupancyEffect = true,
-                        )
+                        ),
                     ),
             )
 
@@ -1624,7 +1625,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                             departed = now.minusMinutes(1),
                             type = StaffAttendanceType.TRAINING,
                             hasStaffOccupancyEffect = false,
-                        )
+                        ),
                     ),
             )
 
@@ -1658,7 +1659,7 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                             departed = null,
                             type = StaffAttendanceType.PRESENT,
                             hasStaffOccupancyEffect = true,
-                        )
+                        ),
                     ),
             )
 
@@ -1673,6 +1674,175 @@ class MobileRealtimeStaffAttendanceControllerIntegrationTest :
                 )
             }
         assertEquals("Unknown id was given", exception.message)
+    }
+
+    private fun addEmployeeToBothDaycares(): EmployeeId {
+        val employeeId = addEmployee()
+        db.transaction { tx ->
+            tx.insertDaycareAclRow(daycareId = daycare2.id, employeeId = employeeId, UserRole.STAFF)
+        }
+        return employeeId
+    }
+
+    private fun insertAttendance(
+        employeeId: EmployeeId,
+        groupId: GroupId,
+        arrived: HelsinkiDateTime,
+        departed: HelsinkiDateTime?,
+    ) = db.transaction { tx ->
+        tx.insert(
+            DevStaffAttendance(
+                employeeId = employeeId,
+                groupId = groupId,
+                arrived = arrived,
+                departed = departed,
+                modifiedAt = now,
+                modifiedBy = null,
+            ),
+        )
+    }
+
+    private fun setAttendances(
+        employeeId: EmployeeId,
+        date: LocalDate,
+        rows: List<RealtimeStaffAttendanceController.StaffAttendanceUpsert>,
+    ) =
+        mobileRealtimeStaffAttendanceController.setAttendances(
+            dbInstance(),
+            mobileUser,
+            MockEvakaClock(now),
+            daycare.id,
+            MobileRealtimeStaffAttendanceController.StaffAttendanceUpdateRequest(
+                employeeId = employeeId,
+                pinCode = "1122",
+                date = date,
+                rows = rows,
+            ),
+        )
+
+    private fun presentRow(arrived: HelsinkiDateTime, departed: HelsinkiDateTime?) =
+        RealtimeStaffAttendanceController.StaffAttendanceUpsert(
+            id = null,
+            groupId = group.id,
+            arrived = arrived,
+            departed = departed,
+            type = StaffAttendanceType.PRESENT,
+            hasStaffOccupancyEffect = true,
+        )
+
+    @Test
+    fun `set attendances cannot overlap with an attendance in another unit`() {
+        val employeeId = addEmployeeToBothDaycares()
+        insertAttendance(employeeId, group2.id, now.minusHours(5), now.minusHours(3))
+
+        val exception =
+            assertThrows<BadRequest> {
+                setAttendances(
+                    employeeId,
+                    today,
+                    listOf(presentRow(now.minusHours(4), now.minusHours(1))),
+                )
+            }
+        assertEquals(OVERLAPPING_STAFF_ATTENDANCE, exception.errorCode)
+
+        setAttendances(employeeId, today, listOf(presentRow(now.minusHours(3), now.minusHours(1))))
+    }
+
+    @Test
+    fun `set attendances cannot overlap with an attendance on the next day in the same unit`() {
+        val employeeId = addEmployee()
+        val yesterday = today.minusDays(1)
+        insertAttendance(
+            employeeId,
+            group.id,
+            HelsinkiDateTime.of(today, LocalTime.of(6, 0)),
+            HelsinkiDateTime.of(today, LocalTime.of(7, 0)),
+        )
+
+        val exception =
+            assertThrows<BadRequest> {
+                setAttendances(
+                    employeeId,
+                    yesterday,
+                    listOf(
+                        presentRow(
+                            HelsinkiDateTime.of(yesterday, LocalTime.of(23, 0)),
+                            HelsinkiDateTime.of(today, LocalTime.of(6, 30)),
+                        ),
+                    ),
+                )
+            }
+        assertEquals(OVERLAPPING_STAFF_ATTENDANCE, exception.errorCode)
+    }
+
+    @Test
+    fun `set attendances rows cannot overlap each other`() {
+        val employeeId = addEmployee()
+
+        val exception =
+            assertThrows<BadRequest> {
+                setAttendances(
+                    employeeId,
+                    today,
+                    listOf(
+                        presentRow(now.minusHours(5), now.minusHours(3)),
+                        presentRow(now.minusHours(4), now.minusHours(2)),
+                    ),
+                )
+            }
+        assertEquals(OVERLAPPING_STAFF_ATTENDANCE, exception.errorCode)
+    }
+
+    @Test
+    fun `employee attendances include attendances in other units`() {
+        val employeeId = addEmployeeToBothDaycares()
+        insertAttendance(employeeId, group2.id, now.minusHours(5), now.minusHours(3))
+        insertAttendance(employeeId, group2.id, now.plusDays(2), now.plusDays(2).plusHours(1))
+
+        val response =
+            mobileRealtimeStaffAttendanceController.getEmployeeAttendances(
+                dbInstance(),
+                mobileUser,
+                MockEvakaClock(now),
+                daycare.id,
+                employeeId,
+                today,
+                today.plusDays(1),
+            )
+
+        assertEquals(
+            listOf(
+                OtherUnitStaffAttendance(
+                    employeeId,
+                    daycare2.id,
+                    daycare2.name,
+                    now.minusHours(5),
+                    now.minusHours(3),
+                ),
+            ),
+            response.otherUnitAttendances,
+        )
+    }
+
+    @Test
+    fun `employee attendances can be fetched for at most six weeks`() {
+        val employeeId = addEmployee()
+        fun fetch(from: LocalDate, to: LocalDate = today) =
+            mobileRealtimeStaffAttendanceController.getEmployeeAttendances(
+                dbInstance(),
+                mobileUser,
+                MockEvakaClock(now),
+                daycare.id,
+                employeeId,
+                from,
+                to,
+            )
+
+        fetch(today.minusWeeks(6).plusDays(1))
+        val tooLong = assertThrows<BadRequest> { fetch(today.minusWeeks(6)) }
+        assertEquals("Only 6 weeks of staff attendances may be fetched at once", tooLong.message)
+        val reversed = assertThrows<BadRequest> { fetch(today, today.minusDays(1)) }
+        assertEquals("Start must be before or equal to the end", reversed.message)
     }
 
     private fun fetchRealtimeStaffAttendances(

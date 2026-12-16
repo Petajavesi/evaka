@@ -107,7 +107,7 @@ class FeeDecisionGeneratorV2Test {
                             feeAlterations = emptyList(),
                             finalFee = 5800,
                             childIncome = null,
-                        )
+                        ),
                     ),
                 headOfFamilyId = feeBasis.headOfFamilyId,
                 validDuring = feeBasis.range.asFiniteDateRange()!!,
@@ -154,7 +154,7 @@ private val feeDecision =
                             "foo",
                             false,
                         ),
-                )
+                ),
             ),
         headOfFamilyId = PersonId(UUID.randomUUID()),
     )
@@ -172,7 +172,6 @@ private fun createFeeBasis(): FeeBasis {
                 totalIncome = 400000,
                 totalExpenses = 100000,
                 total = 500000,
-                worksAtECHA = false,
             ),
         partnerId = PersonId(UUID.randomUUID()),
         partnerIncome =
@@ -182,7 +181,6 @@ private fun createFeeBasis(): FeeBasis {
                 totalIncome = 200000,
                 totalExpenses = 0,
                 total = 200000,
-                worksAtECHA = false,
             ),
         children =
             listOf(

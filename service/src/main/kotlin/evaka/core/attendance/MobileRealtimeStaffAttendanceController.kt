@@ -99,6 +99,12 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
         @RequestParam from: LocalDate,
         @RequestParam to: LocalDate,
     ): StaffMemberWithOperationalDays {
+        if (from.isAfter(to)) {
+            throw BadRequest("Start must be before or equal to the end")
+        }
+        if (FiniteDateRange(from, to).durationInDays() > 6 * 7) {
+            throw BadRequest("Only 6 weeks of staff attendances may be fetched at once")
+        }
         return db.connect { dbc ->
                 dbc.read { tx ->
                     ac.requirePermissionFor(
@@ -127,6 +133,13 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
                     StaffMemberWithOperationalDays(
                         staffMember = staffMember,
                         operationalDays = unitOperationalDays,
+                        otherUnitAttendances =
+                            tx.getStaffAttendancesInOtherUnits(
+                                unitId,
+                                setOf(employeeId),
+                                FiniteDateRange(from, to).asHelsinkiDateTimeRange(),
+                                clock.today(),
+                            ),
                     )
                 }
             }
@@ -326,50 +339,67 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
                     throw BadRequest("Attendances outside given date")
                 if (body.rows.any { !it.departsAfterArrival() })
                     throw BadRequest("Departure time must be after arrival time")
+                requireNoOverlapsBetween(body.rows)
 
-                dbc.transaction { tx ->
-                    val groupIds = body.rows.mapNotNull { it.groupId }.distinct()
-                    if (!groupIds.all { groupId -> tx.getDaycareIdByGroup(groupId) == unitId }) {
-                        throw BadRequest("Group is not in unit")
-                    }
-
-                    val existing =
-                        tx.getEmployeeAttendancesByArrivalDateDate(
-                            unitId,
-                            body.employeeId,
-                            body.date,
-                        )
-
-                    val ids = body.rows.mapNotNull { it.id }
-                    if (ids.any { id -> !existing.map { it.id }.contains(id) }) {
-                        throw BadRequest("Unknown id was given")
-                    }
-
-                    val deletedIds = existing.map { it.id }
-                    val deleted = deletedIds.map { tx.deleteStaffAttendance(it) }
-
-                    val updated =
-                        body.rows.mapNotNull { attendance ->
-                            tx.upsertStaffAttendance(
-                                attendanceId = null,
-                                employeeId = body.employeeId,
-                                groupId = attendance.groupId,
-                                arrivalTime = attendance.arrived,
-                                departureTime = attendance.departed,
-                                occupancyCoefficient =
-                                    if (attendance.hasStaffOccupancyEffect)
-                                        occupancyCoefficientSeven
-                                    else occupancyCoefficientZero,
-                                type = attendance.type,
-                                departedAutomatically = false,
-                                modifiedAt = clock.now(),
-                                modifiedBy = user.evakaUserId,
-                            )
+                try {
+                    dbc.transaction { tx ->
+                        val groupIds = body.rows.mapNotNull { it.groupId }.distinct()
+                        if (
+                            !groupIds.all { groupId -> tx.getDaycareIdByGroup(groupId) == unitId }
+                        ) {
+                            throw BadRequest("Group is not in unit")
                         }
 
-                    val updates = updated + deleted.map { StaffAttendanceRealtimeChange(old = it) }
-                    updates to
-                        updates.map { changes(it.old, it.new, StaffAttendanceRealtimeAudit.fields) }
+                        val existing =
+                            tx.getEmployeeAttendancesByArrivalDateDate(
+                                unitId,
+                                body.employeeId,
+                                body.date,
+                            )
+
+                        val ids = body.rows.mapNotNull { it.id }
+                        if (ids.any { id -> !existing.map { it.id }.contains(id) }) {
+                            throw BadRequest("Unknown id was given")
+                        }
+
+                        val deletedIds = existing.map { it.id }
+                        val deleted = deletedIds.map { tx.deleteStaffAttendance(it) }
+
+                        requireNoOverlapsWithExistingStaffAttendances(
+                            tx,
+                            body.employeeId,
+                            body.rows,
+                            emptySet(),
+                        )
+
+                        val updated =
+                            body.rows.mapNotNull { attendance ->
+                                tx.upsertStaffAttendance(
+                                    attendanceId = null,
+                                    employeeId = body.employeeId,
+                                    groupId = attendance.groupId,
+                                    arrivalTime = attendance.arrived,
+                                    departureTime = attendance.departed,
+                                    occupancyCoefficient =
+                                        if (attendance.hasStaffOccupancyEffect)
+                                            occupancyCoefficientSeven
+                                        else occupancyCoefficientZero,
+                                    type = attendance.type,
+                                    departedAutomatically = false,
+                                    modifiedAt = clock.now(),
+                                    modifiedBy = user.evakaUserId,
+                                )
+                            }
+
+                        val updates =
+                            updated + deleted.map { StaffAttendanceRealtimeChange(old = it) }
+                        updates to
+                            updates.map {
+                                changes(it.old, it.new, StaffAttendanceRealtimeAudit.fields)
+                            }
+                    }
+                } catch (e: JdbiException) {
+                    throw mapStaffAttendanceWriteException(e)
                 }
             }
             .also { (updates, changes) ->
@@ -378,7 +408,7 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
                     objectId =
                         AuditId(
                             (updates.mapNotNull { it.new.id } + updates.mapNotNull { it.old.id })
-                                .distinct()
+                                .distinct(),
                         ),
                     meta = mapOf("date" to body.date, "changes" to changes),
                 )
@@ -433,7 +463,7 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
                             occupancyCoefficient =
                                 if (body.hasStaffOccupancyEffect) occupancyCoefficientSeven
                                 else occupancyCoefficientZero,
-                        )
+                        ),
                     )
                 }
             }
@@ -479,7 +509,10 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
 
             dbc.transaction {
                 it.markExternalStaffDeparture(
-                    ExternalStaffDeparture(id = body.attendanceId, departed = departedTimeOrDefault)
+                    ExternalStaffDeparture(
+                        id = body.attendanceId,
+                        departed = departedTimeOrDefault,
+                    ),
                 )
             }
         }
@@ -503,7 +536,7 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
                     it >= now.minusMinutes(ATTENDANCE_MARKING_ALLOWED_THRESHOLD_MINUTES)
             }
                 ?: throw BadRequest(
-                    "Arrival time is not allowed to differ from now for more than $ATTENDANCE_MARKING_ALLOWED_THRESHOLD_MINUTES minutes"
+                    "Arrival time is not allowed to differ from now for more than $ATTENDANCE_MARKING_ALLOWED_THRESHOLD_MINUTES minutes",
                 )
 
         fun createNewAttendance(
@@ -531,7 +564,7 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
 
         if (arrival.type == StaffAttendanceType.JUSTIFIED_CHANGE) {
             return listOf(
-                createNewAttendance(arrivalTime, null, StaffAttendanceType.JUSTIFIED_CHANGE)
+                createNewAttendance(arrivalTime, null, StaffAttendanceType.JUSTIFIED_CHANGE),
             )
         }
 
@@ -544,7 +577,7 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
 
                 else -> {
                     throw BadRequest(
-                        "Staff attendance type ${arrival.type} cannot be used when arrived $ALLOWED_DIFF_FROM_PLAN_MINUTES minutes before plan start"
+                        "Staff attendance type ${arrival.type} cannot be used when arrived $ALLOWED_DIFF_FROM_PLAN_MINUTES minutes before plan start",
                     )
                 }
             }
@@ -560,12 +593,12 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
                 null -> {
                     if (ongoingAttendance != null && ongoingAttendance.type != arrival.type) {
                         throw BadRequest(
-                            "Arrival type ${arrival.type} does not match ongoing attendance type ${ongoingAttendance.type}"
+                            "Arrival type ${arrival.type} does not match ongoing attendance type ${ongoingAttendance.type}",
                         )
                     }
                     if (ongoingAttendance != null && arrivalTime <= ongoingAttendance.arrived) {
                         throw BadRequest(
-                            "Arrival time must be after the start of the ongoing attendance"
+                            "Arrival time must be after the start of the ongoing attendance",
                         )
                     }
                     listOfNotNull(
@@ -578,7 +611,7 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
 
                 else -> {
                     throw BadRequest(
-                        "Staff attendance type ${arrival.type} cannot be used when arrived $ALLOWED_DIFF_FROM_PLAN_MINUTES minutes after plan start"
+                        "Staff attendance type ${arrival.type} cannot be used when arrived $ALLOWED_DIFF_FROM_PLAN_MINUTES minutes after plan start",
                     )
                 }
             }
@@ -588,7 +621,7 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
             listOf(createNewAttendance(arrivalTime, null, StaffAttendanceType.PRESENT))
         } else {
             throw BadRequest(
-                "Staff attendance type should not be used when arrived within $ALLOWED_DIFF_FROM_PLAN_MINUTES minutes of plan start"
+                "Staff attendance type should not be used when arrived within $ALLOWED_DIFF_FROM_PLAN_MINUTES minutes of plan start",
             )
         }
     }
@@ -628,7 +661,7 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
 
         if (!ongoingAttendance.type.presentInGroup()) {
             throw BadRequest(
-                "Trying to mark a departure for an employee that is not present in group"
+                "Trying to mark a departure for an employee that is not present in group",
             )
         }
 
@@ -647,7 +680,7 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
                         } else {
                             ongoingAttendance.type
                         },
-                )
+                ),
             )
         }
 
@@ -666,7 +699,7 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
 
                 else -> {
                     throw BadRequest(
-                        "Staff attendance type ${departure.type} cannot be used when departed $ALLOWED_DIFF_FROM_PLAN_MINUTES minutes or more before plan end"
+                        "Staff attendance type ${departure.type} cannot be used when departed $ALLOWED_DIFF_FROM_PLAN_MINUTES minutes or more before plan end",
                     )
                 }
             }
@@ -680,7 +713,7 @@ class MobileRealtimeStaffAttendanceController(private val ac: AccessControl) {
 
                 else -> {
                     throw BadRequest(
-                        "Staff attendance type ${departure.type} cannot be used when departed $ALLOWED_DIFF_FROM_PLAN_MINUTES minutes after plan end"
+                        "Staff attendance type ${departure.type} cannot be used when departed $ALLOWED_DIFF_FROM_PLAN_MINUTES minutes after plan end",
                     )
                 }
             }

@@ -221,7 +221,7 @@ class SyncMissingVtjRelationsIntegrationTest : PureJdbiTest(resetDbBeforeEach = 
                     unitId = daycare.id,
                     startDate = today,
                     endDate = today.plusMonths(6),
-                )
+                ),
             )
             tx.setVtjGuardiansQueried(x, clock.now())
         }
@@ -250,7 +250,7 @@ class SyncMissingVtjRelationsIntegrationTest : PureJdbiTest(resetDbBeforeEach = 
         mode = EnumSource.Mode.EXCLUDE,
     )
     fun `plans a sync for a child with an application that is not in a final state`(
-        status: ApplicationStatus
+        status: ApplicationStatus,
     ) {
         db.transaction { it.insertApplication(x, status) }
 
@@ -262,7 +262,7 @@ class SyncMissingVtjRelationsIntegrationTest : PureJdbiTest(resetDbBeforeEach = 
     @ParameterizedTest
     @EnumSource(value = ApplicationStatus::class, names = ["ACTIVE", "REJECTED", "CANCELLED"])
     fun `does not plan a sync for a child with an application in a final state`(
-        status: ApplicationStatus
+        status: ApplicationStatus,
     ) {
         db.transaction { it.insertApplication(x, status) }
 
@@ -412,7 +412,7 @@ class SyncMissingVtjRelationsIntegrationTest : PureJdbiTest(resetDbBeforeEach = 
                     unitId = daycare.id,
                     startDate = today,
                     endDate = today.plusMonths(6),
-                )
+                ),
             )
         }
 
@@ -422,7 +422,9 @@ class SyncMissingVtjRelationsIntegrationTest : PureJdbiTest(resetDbBeforeEach = 
             asyncJobRunner.runPendingJobsSync(MockEvakaClock(clock.now().plusMinutes(5L * it)))
         }
 
+        // One request in the batch, then three tries of the person's own job
         MockVtjSoapTransport.assertRequests(
+            HUOLLETTAVA_HUOLTAJAT to x,
             HUOLLETTAVA_HUOLTAJAT to x,
             HUOLLETTAVA_HUOLTAJAT to x,
             HUOLLETTAVA_HUOLTAJAT to x,
@@ -433,6 +435,62 @@ class SyncMissingVtjRelationsIntegrationTest : PureJdbiTest(resetDbBeforeEach = 
         vtjSyncService.planMissingSyncs(db, MockEvakaClock(clock.now().plusDays(1)), limit = 100)
 
         assertEquals(setOf(x.id), plannedSyncs())
+    }
+
+    @Test
+    fun `a person that VTJ does not find gets a job of their own, and the batch saves the others`() {
+        MockVtjSoapTransport.addHUOLTAJAHUOLLETTAVARequestExpectation(a, listOf(x))
+        db.transaction { tx ->
+            tx.insertCitizenUser(a, createdAt = clock.now())
+            tx.insertCitizenUser(b, createdAt = clock.now())
+        }
+
+        planMissingSyncs()
+        asyncJobRunner.runPendingJobsSync(clock)
+
+        // A job of A's own would fetch A again
+        assertEquals(1, MockVtjSoapTransport.getHUOLTAJAHUOLLETTAVARequestCount(a))
+        assertNotNull(getPerson(a).vtjDependantsQueried)
+        assertNull(getPerson(b).vtjDependantsQueried)
+        assertEquals(setOf(b.id), plannedSyncs())
+    }
+
+    @Test
+    fun `when fetching a batch fails, each person gets a job of their own`() {
+        MockVtjSoapTransport.addHUOLTAJAHUOLLETTAVARequestExpectation(a, emptyList())
+        MockVtjSoapTransport.addFailingRequest(b, HUOLTAJA_HUOLLETTAVA)
+        db.transaction { tx ->
+            tx.insertCitizenUser(a, createdAt = clock.now())
+            tx.insertCitizenUser(b, createdAt = clock.now())
+        }
+
+        planMissingSyncs()
+        asyncJobRunner.runPendingJobsSync(clock)
+
+        assertNotNull(getPerson(a).vtjDependantsQueried)
+        assertNull(getPerson(b).vtjDependantsQueried)
+        assertEquals(setOf(b.id), plannedSyncs())
+    }
+
+    @Test
+    fun `when saving a batch fails, each person gets a job of their own`() {
+        MockVtjSoapTransport.addHUOLTAJAHUOLLETTAVARequestExpectation(a, emptyList())
+        // PostgreSQL cannot store a NUL character, so saving B fails
+        MockVtjSoapTransport.addHUOLTAJAHUOLLETTAVARequestExpectation(
+            b.copy(firstName = "B\u0000"),
+            emptyList(),
+        )
+        db.transaction { tx ->
+            tx.insertCitizenUser(a, createdAt = clock.now())
+            tx.insertCitizenUser(b, createdAt = clock.now())
+        }
+
+        planMissingSyncs()
+        asyncJobRunner.runPendingJobsSync(clock)
+
+        assertNotNull(getPerson(a).vtjDependantsQueried)
+        assertNull(getPerson(b).vtjDependantsQueried)
+        assertEquals(setOf(b.id), plannedSyncs())
     }
 
     // Everyone lives at the same address, so a synced child can be added to the family of a
@@ -454,10 +512,14 @@ class SyncMissingVtjRelationsIntegrationTest : PureJdbiTest(resetDbBeforeEach = 
         tx.createQuery {
                 sql(
                     """
+SELECT person_id::uuid
+FROM async_job, jsonb_array_elements_text(payload -> 'personIds') person_id
+WHERE type = 'SyncMissingVtjRelations' AND completed_at IS NULL AND retry_count > 0
+UNION ALL
 SELECT (payload ->> 'personId')::uuid
 FROM async_job
 WHERE type = 'SyncMissingVtjRelationsOfPerson' AND completed_at IS NULL AND retry_count > 0
-"""
+""",
                 )
             }
             .toList<PersonId>()
@@ -475,7 +537,7 @@ WHERE type = 'SyncMissingVtjRelationsOfPerson' AND completed_at IS NULL AND retr
         createdAt: HelsinkiDateTime,
     ) = execute {
         sql(
-            "INSERT INTO citizen_user (id, created_at) VALUES (${bind(person.id)}, ${bind(createdAt)})"
+            "INSERT INTO citizen_user (id, created_at) VALUES (${bind(person.id)}, ${bind(createdAt)})",
         )
     }
 
@@ -489,7 +551,7 @@ WHERE type = 'SyncMissingVtjRelationsOfPerson' AND completed_at IS NULL AND retr
             """
 INSERT INTO fridge_child (head_of_child, child_id, start_date, end_date, created_at, updated)
 VALUES (${bind(head.id)}, ${bind(child.id)}, ${bind(startDate)}, ${bind(child.dateOfBirth.plusYears(18).minusDays(1))}, ${bind(updated)}, ${bind(updated)})
-"""
+""",
         )
     }
 
@@ -507,7 +569,7 @@ VALUES (${bind(head.id)}, ${bind(child.id)}, ${bind(startDate)}, ${bind(child.da
                     """
 INSERT INTO fridge_partner (partnership_id, indx, other_indx, person_id, start_date, end_date, created_at, updated)
 VALUES (${bind(id)}, ${bind(indx)}, ${bind(otherIndx)}, ${bind(partner.id)}, ${bind(startDate)}, ${bind(endDate)}, ${bind(updated)}, ${bind(updated)})
-"""
+""",
                 )
             }
         }
@@ -521,7 +583,7 @@ VALUES (${bind(id)}, ${bind(indx)}, ${bind(otherIndx)}, ${bind(partner.id)}, ${b
                 unitId = daycare.id,
                 startDate = today.minusYears(1),
                 endDate = endDate,
-            )
+            ),
         )
 
     private fun Database.Transaction.insertApplication(

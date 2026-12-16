@@ -323,7 +323,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                     siblingFee2 = 8000,
                     siblingDiscount2Plus = BigDecimal("0.4"),
                     siblingFee2Plus = 8000,
-                )
+                ),
             )
         }
 
@@ -356,7 +356,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                     siblingFee2 = 8000,
                     siblingDiscount2Plus = BigDecimal("0.4"),
                     siblingFee2Plus = 8000,
-                )
+                ),
             )
         }
 
@@ -599,10 +599,10 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                     placementUnitId = daycare.id,
                                     placementType = DAYCARE,
                                     serviceNeed = snDefaultDaycare.toFeeDecisionServiceNeed(),
-                                )
+                                ),
                             ),
-                    )
-                )
+                    ),
+                ),
             )
 
             generator.generateNewDecisionsForAdult(tx, today, adult1.id)
@@ -633,10 +633,10 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                     placementUnitId = daycare.id,
                                     placementType = DAYCARE,
                                     serviceNeed = snDefaultDaycare.toFeeDecisionServiceNeed(),
-                                )
+                                ),
                             ),
-                    )
-                )
+                    ),
+                ),
             )
 
             generator.generateNewDecisionsForAdult(tx, today, adult1.id)
@@ -1086,10 +1086,10 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                     placementUnitId = daycare.id,
                                     placementType = DAYCARE,
                                     serviceNeed = snDefaultDaycare.toFeeDecisionServiceNeed(),
-                                )
+                                ),
                             ),
-                    )
-                )
+                    ),
+                ),
             )
 
             generator.generateNewDecisionsForAdult(tx, today, adult1.id)
@@ -1460,7 +1460,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
         db.transaction { tx ->
             tx.createUpdate {
                     sql(
-                        "UPDATE fee_thresholds SET valid_during = daterange(lower(valid_during), ${bind(subPeriod1.end)}, '[]')"
+                        "UPDATE fee_thresholds SET valid_during = daterange(lower(valid_during), ${bind(subPeriod1.end)}, '[]')",
                     )
                 }
                 .updateExactlyOne()
@@ -1491,7 +1491,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                     temporaryFeePartDay = 1500,
                     temporaryFeeSibling = 1500,
                     temporaryFeeSiblingPartDay = 800,
-                )
+                ),
             )
         }
 
@@ -1656,7 +1656,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                     placementUnitId = daycare.id,
                                     placementType = DAYCARE,
                                     serviceNeed = snDefaultDaycare.toFeeDecisionServiceNeed(),
-                                )
+                                ),
                             ),
                     ),
                     createFeeDecisionFixture(
@@ -1672,10 +1672,10 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                     placementUnitId = daycare.id,
                                     placementType = DAYCARE,
                                     serviceNeed = snDefaultDaycare.toFeeDecisionServiceNeed(),
-                                )
+                                ),
                             ),
                     ),
-                )
+                ),
             )
 
             generator.generateNewDecisionsForAdult(tx, today, adult1.id)
@@ -1710,10 +1710,10 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                     placementUnitId = daycare.id,
                                     placementType = DAYCARE,
                                     serviceNeed = snDefaultDaycare.toFeeDecisionServiceNeed(),
-                                )
+                                ),
                             ),
-                    )
-                )
+                    ),
+                ),
             )
 
             generator.generateNewDecisionsForAdult(tx, today, adult1.id)
@@ -1779,7 +1779,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                     placementUnitId = daycare.id,
                                     placementType = DAYCARE,
                                     serviceNeed = snDefaultDaycare.toFeeDecisionServiceNeed(),
-                                )
+                                ),
                             ),
                     ),
                     createFeeDecisionFixture(
@@ -1795,7 +1795,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                     placementUnitId = daycare.id,
                                     placementType = DAYCARE,
                                     serviceNeed = serviceNeed.toFeeDecisionServiceNeed(),
-                                )
+                                ),
                             ),
                     ),
                     createFeeDecisionFixture(
@@ -1811,10 +1811,10 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                     placementUnitId = daycare.id,
                                     placementType = DAYCARE,
                                     serviceNeed = snDefaultDaycare.toFeeDecisionServiceNeed(),
-                                )
+                                ),
                             ),
                     ),
-                )
+                ),
             )
 
             generator.generateNewDecisionsForAdult(tx, today, adult1.id)
@@ -2573,56 +2573,6 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
     }
 
     @Test
-    fun `echa increase is applied only once with changing family compositions`() {
-        val firstPeriod = FiniteDateRange(LocalDate.of(2019, 1, 1), LocalDate.of(2019, 1, 31))
-        val secondPeriod = FiniteDateRange(LocalDate.of(2019, 2, 1), LocalDate.of(2019, 12, 31))
-        val combinedPeriod = firstPeriod.copy(end = secondPeriod.end)
-        insertFamilyRelations(adult1.id, listOf(child1.id), firstPeriod)
-        insertFamilyRelations(adult1.id, listOf(child1.id, child2.id), secondPeriod)
-        insertPlacement(child1.id, combinedPeriod, DAYCARE, daycare.id)
-        insertEchaIncome(adult1.id, combinedPeriod.asDateRange())
-
-        db.transaction { generator.generateNewDecisionsForAdult(it, today, adult1.id) }
-
-        val decisions = getAllFeeDecisions().sortedBy { it.validFrom }
-        assertEquals(2, decisions.size)
-        decisions[0].let { decision ->
-            assertEquals(2, decision.familySize)
-            assertEquals(firstPeriod.start, decision.validFrom)
-            assertEquals(firstPeriod.end, decision.validTo)
-            assertEquals(38200, decision.totalFee)
-            assertEquals(1, decision.children.size)
-            decision.children[0].let { child ->
-                assertEquals(child1.id, child.child.id)
-                assertEquals(28900, child.baseFee)
-                assertEquals(DAYCARE, child.placement.type)
-                assertEquals(snDefaultDaycare.toFeeDecisionServiceNeed(), child.serviceNeed)
-                assertEquals(0, child.siblingDiscount)
-                assertEquals(28900, child.fee)
-                assertEquals(38200, child.finalFee)
-                assertEquals(listOf(9300), child.feeAlterations.map { it.effect })
-            }
-        }
-        decisions[1].let { decision ->
-            assertEquals(3, decision.familySize)
-            assertEquals(secondPeriod.start, decision.validFrom)
-            assertEquals(secondPeriod.end, decision.validTo)
-            assertEquals(38200, decision.totalFee)
-            assertEquals(1, decision.children.size)
-            decision.children[0].let { child ->
-                assertEquals(child1.id, child.child.id)
-                assertEquals(28900, child.baseFee)
-                assertEquals(DAYCARE, child.placement.type)
-                assertEquals(snDefaultDaycare.toFeeDecisionServiceNeed(), child.serviceNeed)
-                assertEquals(0, child.siblingDiscount)
-                assertEquals(28900, child.fee)
-                assertEquals(38200, child.finalFee)
-                assertEquals(listOf(9300), child.feeAlterations.map { it.effect })
-            }
-        }
-    }
-
-    @Test
     fun `active fee decisions are not updated on changed past placement end date`() {
         val originalPeriod = FiniteDateRange(LocalDate.of(2019, 1, 1), LocalDate.of(2019, 1, 31))
         val sentDecision =
@@ -2638,7 +2588,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                         daycare.id,
                         DAYCARE,
                         snDefaultDaycare.toFeeDecisionServiceNeed(),
-                    )
+                    ),
                 ),
             )
         db.transaction { tx -> tx.upsertFeeDecisions(listOf(sentDecision)) }
@@ -2754,10 +2704,10 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                     placementUnitId = daycare.id,
                                     placementType = DAYCARE,
                                     serviceNeed = snDefaultDaycare.toFeeDecisionServiceNeed(),
-                                )
+                                ),
                             ),
-                    )
-                )
+                    ),
+                ),
             )
 
             generator.generateNewDecisionsForAdult(tx, today, adult1.id)
@@ -2797,7 +2747,6 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                         totalIncome = 0,
                         totalExpenses = 0,
                         total = 0,
-                        worksAtECHA = false,
                     ),
                 children =
                     listOf(
@@ -2809,7 +2758,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                             serviceNeed = snDefaultDaycare.toFeeDecisionServiceNeed(),
                             baseFee = 0,
                             fee = 0,
-                        )
+                        ),
                     ),
             )
             .let { fixture ->
@@ -2929,7 +2878,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                             serviceNeed = snDefaultDaycare.toFeeDecisionServiceNeed(),
                             baseFee = 0,
                             fee = 0,
-                        )
+                        ),
                     ),
             )
         db.transaction { it.upsertFeeDecisions(listOf(sentDecision)) }
@@ -2973,7 +2922,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                 baseFee = 28900,
                                 siblingDiscount = 0,
                                 fee = 28900,
-                            )
+                            ),
                         ),
                 )
             }
@@ -3261,7 +3210,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                 sql(
                     """
                 UPDATE fee_decision SET head_of_family_income = head_of_family_income - 'id'
-            """
+            """,
                 )
             }
         }
@@ -3314,7 +3263,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                     unitId = daycareId,
                     startDate = period.start,
                     endDate = period.end,
-                )
+                ),
             )
         }
     }
@@ -3332,7 +3281,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                         headOfChildId = headOfFamilyId,
                         startDate = period.start,
                         endDate = period.end,
-                    )
+                    ),
                 )
             }
         }
@@ -3377,7 +3326,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                     partWeek = false,
                     confirmedBy = employee.evakaUserId,
                     confirmedAt = HelsinkiDateTime.now(),
-                )
+                ),
             )
         }
     }
@@ -3405,29 +3354,13 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                                     calculateMonthlyAmount(
                                         amount,
                                         coefficientMultiplierProvider.multiplier(
-                                            IncomeCoefficient.MONTHLY_NO_HOLIDAY_BONUS
+                                            IncomeCoefficient.MONTHLY_NO_HOLIDAY_BONUS,
                                         ),
                                     ),
-                                )
+                                ),
                         ),
                     modifiedBy = employee.evakaUserId,
-                )
-            )
-        }
-    }
-
-    private fun insertEchaIncome(adultId: PersonId, period: DateRange) {
-        db.transaction { tx ->
-            tx.insert(
-                DevIncome(
-                    personId = adultId,
-                    validFrom = period.start,
-                    validTo = period.end,
-                    effect = IncomeEffect.MAX_FEE_ACCEPTED,
-                    data = mapOf(),
-                    worksAtEcha = true,
-                    modifiedBy = employee.evakaUserId,
-                )
+                ),
             )
         }
     }
@@ -3448,7 +3381,7 @@ class FeeDecisionGeneratorIntegrationTest : FullApplicationTest(resetDbBeforeEac
                     validFrom = period.start,
                     validTo = period.end,
                     modifiedBy = employee.evakaUserId,
-                )
+                ),
             )
         }
     }

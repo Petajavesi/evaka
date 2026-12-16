@@ -69,7 +69,13 @@ internal val PAYMENT_SOAP_PACKAGES =
 class TampereConfig {
     companion object {
         val excludedBiTables: Set<BiTable> =
-            setOf(BiTable.StaffAttendanceRealtime, BiTable.AttendanceReservationDelta)
+            setOf(
+                BiTable.StaffAttendanceRealtime,
+                BiTable.AttendanceReservationDelta,
+                BiTable.ClubTerm,
+                BiTable.Holiday,
+                BiTable.PreschoolTerm,
+            )
     }
 
     @Bean
@@ -234,7 +240,7 @@ class TampereConfig {
                 minUppers = 1,
                 minDigits = 1,
                 minSymbols = 0,
-            )
+            ),
         )
 
     @Bean
@@ -251,8 +257,8 @@ class TampereConfig {
                     .addInterceptor(
                         basicAuthInterceptor(
                             properties.frends
-                                ?: error("Frends properties not set (TAMPERE_FRENDS_*)")
-                        )
+                                ?: error("Frends properties not set (TAMPERE_FRENDS_*)"),
+                        ),
                     )
                     .build()
             TampereArchivalClient(

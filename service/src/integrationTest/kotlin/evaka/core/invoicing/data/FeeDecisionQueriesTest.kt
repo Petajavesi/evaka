@@ -111,7 +111,7 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                             placementUnitId = daycare.id,
                             placementType = PlacementType.DAYCARE,
                             serviceNeed = snDaycareFullDay35.toFeeDecisionServiceNeed(),
-                        )
+                        ),
                     ),
             ),
             createFeeDecisionFixture(
@@ -127,7 +127,7 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                             placementUnitId = daycare.id,
                             placementType = PlacementType.DAYCARE,
                             serviceNeed = snDaycareFullDay35.toFeeDecisionServiceNeed(),
-                        )
+                        ),
                     ),
             ),
         )
@@ -217,7 +217,7 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                                 placementUnitId = unit.id,
                                 placementType = PlacementType.DAYCARE,
                                 serviceNeed = snDaycareFullDay35.toFeeDecisionServiceNeed(),
-                            )
+                            ),
                         ),
                 )
 
@@ -375,10 +375,10 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                                     placementUnitId = daycare.id,
                                     placementType = PlacementType.DAYCARE,
                                     serviceNeed = snDaycareFullDay35.toFeeDecisionServiceNeed(),
-                                )
+                                ),
                             ),
-                    )
-                )
+                    ),
+                ),
             )
         }
 
@@ -405,7 +405,7 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                                 placementUnitId = daycare.id,
                                 placementType = PlacementType.DAYCARE,
                                 serviceNeed = snDaycareFullDay35.toFeeDecisionServiceNeed(),
-                            )
+                            ),
                         ),
                 )
             }
@@ -423,7 +423,6 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                                     totalIncome = 0,
                                     totalExpenses = 0,
                                     total = 0,
-                                    worksAtECHA = false,
                                 ),
                         ),
                     baseDecision(child3)
@@ -438,7 +437,6 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                                     totalIncome = 0,
                                     totalExpenses = 0,
                                     total = 0,
-                                    worksAtECHA = false,
                                 ),
                         ),
                     baseDecision(child4)
@@ -451,7 +449,6 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                                     totalIncome = 200000,
                                     totalExpenses = 0,
                                     total = 200000,
-                                    worksAtECHA = false,
                                 ),
                         ),
                     baseDecision(child5)
@@ -464,7 +461,6 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                                     totalIncome = 200000,
                                     totalExpenses = 0,
                                     total = 200000,
-                                    worksAtECHA = false,
                                 ),
                             partnerId = adult7.id,
                             partnerIncome =
@@ -474,10 +470,9 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                                     totalIncome = 0,
                                     totalExpenses = 0,
                                     total = 0,
-                                    worksAtECHA = false,
                                 ),
                         ),
-                )
+                ),
             )
             val ids = tx.createQuery { sql("SELECT id FROM fee_decision") }.toList<FeeDecisionId>()
             tx.getDetailedFeeDecisionsByIds(ids)
@@ -542,7 +537,7 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                                 placementUnitId = daycare.id,
                                 placementType = PlacementType.DAYCARE,
                                 serviceNeed = snDaycareFullDay35.toFeeDecisionServiceNeed(),
-                            )
+                            ),
                         ),
                 )
             }
@@ -568,7 +563,7 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                             headOfFamilyId = adult4.id,
                             difference = setOf(FeeDecisionDifference.FEE_ALTERATIONS),
                         ),
-                )
+                ),
             )
         }
 
@@ -617,7 +612,7 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                                 placementUnitId = daycare.id,
                                 placementType = PlacementType.DAYCARE,
                                 serviceNeed = snDaycareFullDay35.toFeeDecisionServiceNeed(),
-                            )
+                            ),
                         ),
                 )
             }
@@ -641,7 +636,7 @@ class FeeDecisionQueriesTest : PureJdbiTest(resetDbBeforeEach = true) {
                             headOfFamilyId = adult3.id,
                             headOfFamilyIncome = null,
                         ),
-                )
+                ),
             )
         }
 

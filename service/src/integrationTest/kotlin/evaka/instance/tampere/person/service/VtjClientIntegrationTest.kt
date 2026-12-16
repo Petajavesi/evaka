@@ -33,25 +33,21 @@ internal class VtjClientIntegrationTest : AbstractTampereIntegrationTest() {
                         .withHeader("Content-Type", "text/xml")
                         .withBodyFile("person-client/henkilotunnuskysely-response-ok.xml")
                         .withTransformers("response-template")
-                        .withTransformerParameter("ssn", "070644-937X")
-                )
+                        .withTransformerParameter("ssn", "070644-937X"),
+                ),
         )
 
-        val person =
-            vtjClient.fetchPerson(
-                VtjClient.DetailsQuery(
-                    AuthenticatedUser.SystemInternalUser.evakaUserId,
-                    Ssn.parse("070644-937X")!!,
-                )
-            )
+        val ssn = Ssn.from("070644-937X")
+        val persons =
+            vtjClient.fetchPersons(AuthenticatedUser.SystemInternalUser.evakaUserId, setOf(ssn))
 
-        assertThat(person).returns("070644-937X", { it.ssn.value })
+        assertThat(persons.getValue(ssn)).returns("070644-937X", { it.ssn.value })
         verify(
             postRequestedFor(urlEqualTo("/mock/vtj"))
                 .withoutHeader("Authorization")
                 .withHeader("X-API-KEY", equalTo("vtj-kysely-api-key-123"))
                 .withHeader("Content-Type", equalTo("text/xml; charset=utf-8"))
-                .withHeader("SOAPAction", equalTo("\"\""))
+                .withHeader("SOAPAction", equalTo("\"\"")),
         )
     }
 }

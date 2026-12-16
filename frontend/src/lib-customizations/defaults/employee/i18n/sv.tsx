@@ -1749,7 +1749,6 @@ export const sv: typeof fi = {
         time: 'För tiden',
         sum: 'Totalt',
         entrepreneur: 'Företagare',
-        echa: 'Europeiska kemikaliemyndigheten',
         source: 'Källa',
         createdFromApplication: 'Skapad automatiskt från ansökan',
         application: 'Ansökan',
@@ -2629,6 +2628,11 @@ export const sv: typeof fi = {
       openAttendanceInAnotherUnitWarning: 'Öppen anteckning',
       openAttendanceInAnotherUnitWarningCont:
         '. Anteckningen måste avslutas innan en ny kan läggas till.',
+      attendancesInOtherUnits:
+        'För denna dag har det gjorts anteckningar i en annan enhet',
+      overlappingAttendanceNextDay: 'Överlappande anteckning följande dag',
+      overlappingAttendanceSaveError:
+        'Anteckningen överlappar en annan anteckning. Uppdatera vyn och kontrollera anteckningarna.',
       personCount: 'Närvarandes totala antal',
       personCountAbbr: 'pers.',
       unlinkOvernight: 'Separera närvaro som går över natten',
