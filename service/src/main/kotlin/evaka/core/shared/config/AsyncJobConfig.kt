@@ -35,7 +35,8 @@ class AsyncJobConfig {
                     emailThrottleInterval(maxEmailsPerSecondRate = 14)
                 ),
                 AsyncJob.urgent,
-                AsyncJob.varda.withThrottleInterval(Duration.ofSeconds(3)),
+                AsyncJob.citizenPush,
+                AsyncJob.varda,
                 AsyncJob.suomiFi.withThrottleInterval(
                     Duration.ofSeconds(1).takeIf { env.activeProfiles.contains("production") }
                 ),

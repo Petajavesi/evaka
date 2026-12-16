@@ -9,7 +9,7 @@ javaPlatform { allowDependencies() }
 dependencies {
     constraints {
         api("ch.qos.logback.access:logback-access-tomcat:2.0.15")
-        api("com.auth0:java-jwt:4.6.0")
+        api("com.auth0:java-jwt:4.6.1")
         api("com.github.kagkarlsson:db-scheduler:16.12.0")
         api("com.github.mwiede:jsch:2.28.7")
         api("com.github.ua-parser:uap-java:1.6.1")
@@ -72,5 +72,5 @@ dependencies {
     api(platform(libs.kotlin.bom))
     api(platform("org.junit:junit-bom:6.1.3"))
     api(platform(libs.spring.boot.dependencies))
-    api(platform("software.amazon.awssdk:bom:2.54.9"))
+    api(platform("software.amazon.awssdk:bom:2.54.14"))
 }

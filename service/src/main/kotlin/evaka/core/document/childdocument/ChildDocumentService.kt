@@ -4,6 +4,7 @@
 
 package evaka.core.document.childdocument
 
+import evaka.core.AuditContext
 import evaka.core.EmailEnv
 import evaka.core.caseprocess.CaseProcessState
 import evaka.core.caseprocess.autoCompleteDocumentCaseProcessHistory
@@ -17,7 +18,7 @@ import evaka.core.emailclient.EmailClient
 import evaka.core.emailclient.IEmailMessageProvider
 import evaka.core.identity.ExternalIdentifier
 import evaka.core.pdfgen.PdfGenerator
-import evaka.core.pis.EmailMessageType
+import evaka.core.pis.NotificationCategory
 import evaka.core.pis.getPersonById
 import evaka.core.pis.service.getChildGuardiansAndFosterParents
 import evaka.core.placement.getPlacementsForChild
@@ -318,6 +319,8 @@ class ChildDocumentService(
      * notification.
      *
      * @param emailPolicy Controls when to schedule email notifications
+     * @param audit Receives the created version number as `newPublishedVersion` meta (null when no
+     *   new version was created)
      * @return The created version number, or null if content was already up to date
      */
     @IgnorableReturnValue
@@ -327,8 +330,10 @@ class ChildDocumentService(
         documentId: ChildDocumentId,
         now: HelsinkiDateTime,
         emailPolicy: EmailNotificationPolicy,
+        audit: AuditContext,
     ): Int? {
         val versionNumber = tx.createPublishedVersionIfNeeded(documentId, now, user.evakaUserId)
+        audit.addMeta("newPublishedVersion", versionNumber)
 
         if (versionNumber != null) {
             schedulePdfGeneration(tx, user, mapOf(documentId to versionNumber), now)
@@ -437,7 +442,7 @@ WHERE person.email IS NOT NULL AND person.email != ''
         Email.create(
                 dbc = db,
                 personId = msg.recipientId,
-                emailType = EmailMessageType.DOCUMENT_NOTIFICATION,
+                category = NotificationCategory.DOCUMENT_NOTIFICATION,
                 fromAddress = emailEnv.sender(msg.language),
                 content =
                     emailMessageProvider.childDocumentNotification(
