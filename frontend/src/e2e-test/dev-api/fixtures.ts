@@ -1790,7 +1790,7 @@ export class Fixture {
   static decisionReasoningIndividual(
     initial: SemiPartial<
       DevDecisionReasoningIndividual,
-      'collectionType' | 'titleFi' | 'titleSv' | 'textFi' | 'textSv'
+      'collectionType' | 'language' | 'title' | 'text'
     >
   ) {
     const value: DevDecisionReasoningIndividual = {
@@ -2812,7 +2812,6 @@ const applicationForm = (
     },
     secondGuardian,
     otherPartner: null,
-    maxFeeAccepted: false,
     otherChildren: [],
     preferences: {
       preferredStartDate,

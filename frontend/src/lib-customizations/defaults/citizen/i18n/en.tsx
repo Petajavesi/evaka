@@ -254,7 +254,8 @@ const en: Translations = {
         <>
           Logging in with a passkey was interrupted. Try again, log in with your
           email address or{' '}
-          <a href={strongLoginUri}>authenticate in the Suomi.fi service</a>.
+          <a href={strongLoginUri}>authenticate in the Suomi.fi service</a> and
+          create a new passkey in your personal information.
         </>
       ),
       usedLast: 'Used last'
@@ -295,6 +296,38 @@ const en: Translations = {
     unansweredChildDocumentFillIn: 'Fill in the document',
     unansweredChildDocumentWeakAuthInfo:
       'Filling in the document requires strong authentication.'
+  },
+  pwa: {
+    install: {
+      text: 'You can use eVaka like an app when you add it to your home screen.',
+      action: 'Add eVaka to the home screen',
+      device: 'iPhone or iPad',
+      stepsHeading: 'Follow these steps',
+      steps: [
+        <>
+          Tap the <strong>Share</strong> icon in the browser.
+        </>,
+        <>
+          Scroll down the Share menu and select{' '}
+          <strong>Add to Home Screen</strong>.
+        </>,
+        <>
+          Tap <strong>Add</strong>.
+        </>,
+        <>
+          Find and open <strong>eVaka</strong> on the home screen, and enable{' '}
+          <strong>push notifications</strong>.
+        </>
+      ]
+    },
+    installSuggestion: {
+      title: 'Important notifications on your phone',
+      dismissedNote:
+        'The instructions for Add eVaka to the home screen are also in the Personal information menu.'
+    },
+    homeScreenSection: {
+      title: 'Add eVaka to the home screen'
+    }
   },
   errorPage: {
     reload: 'Reload page',
@@ -763,7 +796,11 @@ const en: Translations = {
                 You can find further information about early childhood education
                 fees, additional fees for service voucher users and how to
                 deliver the income statement form here:{' '}
-                <a href="https://www.espoo.fi/en/childcare-and-education/early-childhood-education/early-childhood-education-fees">
+                <a
+                  href="https://www.espoo.fi/en/childcare-and-education/early-childhood-education/early-childhood-education-fees"
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   Early childhood education fees
                 </a>
                 .
@@ -1476,58 +1513,6 @@ const en: Translations = {
         removePreferredUnitScreenReaderMessage: (unitName: string) =>
           `Choice ${unitName} removed`
       },
-      fee: {
-        title: 'Early childhood education fee',
-        info: {
-          DAYCARE: (
-            <P>
-              The client fees for municipal early childhood education and the
-              client charges for service voucher users are calculated as a
-              percentage of the family’s gross income. Depending on the family’s
-              size and income and the hours of early childhood education, the
-              fees vary from free early childhood education to a maximum monthly
-              fee of EUR 288 per child. Service voucher units may, however,
-              charge an additional monthly fee of EUR 0–50 per child. Each
-              family must provide information about their gross income using the
-              income statement form, no later than two weeks after their child’s
-              early childhood education has started.
-            </P>
-          ),
-          PRESCHOOL: (
-            <P>
-              The client fees for municipal early childhood education are
-              calculated as a percentage of the family’s gross income. Each
-              family must provide information about their gross income using the
-              income statement form, no later than two weeks after their child’s
-              early childhood education has started.
-            </P>
-          ),
-          CLUB: <P />
-        },
-        emphasis: (
-          <strong>
-            The income statement is not needed if the family agrees to pay the
-            highest fee.
-          </strong>
-        ),
-        checkbox:
-          'I give consent to the highest fee. This consent will remain valid until I state otherwise.',
-        links: (
-          <P>
-            You can find further information about early childhood education
-            fees, additional fees for service voucher users and the income
-            statement form here:
-            <br />
-            <a
-              href="https://www.espoo.fi/en/childcare-and-education/early-childhood-education/early-childhood-education-fees"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Early childhood education fees
-            </a>
-          </P>
-        )
-      },
       additionalDetails: {
         title: 'Other additional information',
         otherInfoLabel: 'Additional information',
@@ -1901,6 +1886,10 @@ const en: Translations = {
         title: 'Add a phone number',
         description: 'You can be reached in urgent matters.'
       },
+      ADD_TO_HOME_SCREEN: {
+        title: 'Add eVaka to the home screen',
+        description: 'You get reminders straight to your phone.'
+      },
       ADD_WEAK_LOGIN: {
         title: 'Add a login method',
         description:
@@ -2008,8 +1997,18 @@ const en: Translations = {
           `at least ${v} ${v > 1 ? 'special characters' : 'special character'}`
       },
       unacceptablePassword: 'The password is too easy to guess',
+      disableCredentials: 'Remove',
+      disableConfirmTitle: 'Remove email login?',
+      disableConfirmText:
+        'You can no longer sign in with your email address and password. You are signed out from other devices where you are signed in.',
+      disableConfirmNoPasskeys:
+        'From now on you can sign in using Suomi.fi. You have no passkeys, so it is your only way to sign in.',
+      disableConfirmHasPasskeys:
+        'From now on you can sign in with a passkey or using Suomi.fi.',
+      disableConfirmReactivate:
+        'You can take email login into use again later if you want.',
       usernameConflict: (username: string): ReactNode =>
-        `The username ${username} is already in use by another person`
+        `The username ${username} is already in use by another person. You can take email login into use by changing your email address in your personal details and verifying the new address.`
     },
     passkeysSection: {
       title: 'Passkey login',

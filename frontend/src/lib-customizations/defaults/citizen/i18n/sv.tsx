@@ -253,7 +253,8 @@ const sv: Translations = {
         <>
           Inloggningen med inloggningsnyckel avbröts. Försök igen, logga in med
           e-postadress eller{' '}
-          <a href={strongLoginUri}>autentisera dig i tjänsten Suomi.fi</a>.
+          <a href={strongLoginUri}>autentisera dig i tjänsten Suomi.fi</a> och
+          skapa en ny inloggningsnyckel i dina egna uppgifter.
         </>
       ),
       usedLast: 'Senast använd'
@@ -294,6 +295,38 @@ const sv: Translations = {
     unansweredChildDocumentFillIn: 'Fyll i dokumentet',
     unansweredChildDocumentWeakAuthInfo:
       'För att kunna fylla i dokumentet krävs stark autentisering.'
+  },
+  pwa: {
+    install: {
+      text: 'Du kan använda eVaka som en app när du lägger till den på hemskärmen.',
+      action: 'Lägg till eVaka på hemskärmen',
+      device: 'iPhone eller iPad',
+      stepsHeading: 'Gör så här',
+      steps: [
+        <>
+          Tryck på webbläsarens <strong>Dela</strong>-ikon.
+        </>,
+        <>
+          Bläddra ner i Dela-menyn och välj{' '}
+          <strong>Lägg till på hemskärmen</strong>.
+        </>,
+        <>
+          Tryck på <strong>Lägg till</strong>.
+        </>,
+        <>
+          Hitta och öppna <strong>eVaka</strong> på hemskärmen och ta i bruk{' '}
+          <strong>push-aviseringar</strong>.
+        </>
+      ]
+    },
+    installSuggestion: {
+      title: 'Viktiga aviseringar till telefonen',
+      dismissedNote:
+        'Anvisningarna för Lägg till eVaka på hemskärmen finns också i menyn Personuppgifter.'
+    },
+    homeScreenSection: {
+      title: 'Lägg till eVaka på hemskärmen'
+    }
   },
   errorPage: {
     reload: 'Ladda om sidan',
@@ -761,7 +794,11 @@ const sv: Translations = {
                 Mer information om småbarnspedagogikens avgifter, hur man gör
                 inkomstutredningen och servicesedelns tilläggspris hittar du
                 här:{' '}
-                <a href="https://www.espoo.fi/sv/fostran-och-utbildning/smabarnspedagogik/klientavgifterna-smabarnspedagogik">
+                <a
+                  href="https://www.espoo.fi/sv/fostran-och-utbildning/smabarnspedagogik/klientavgifterna-smabarnspedagogik"
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   Avgifter för småbarnspedagogik
                 </a>
                 .
@@ -1443,57 +1480,6 @@ const sv: Translations = {
         removePreferredUnitScreenReaderMessage: (unitName: string) =>
           `Önskemål ${unitName} har tagits bort`
       },
-      fee: {
-        title: 'Avgiften för småbarnspedagogik',
-        info: {
-          DAYCARE: (
-            <P>
-              Klientavgiften inom den kommunala småbarnspedagogiken och för
-              servicesedelns självriskandel är en procentandel av familjens
-              bruttoinkomster. Avgiften varierar från avgiftsfri
-              småbarnspedagogik till högst 288 euro i månaden, beroende på
-              familjens storlek, familjens inkomster och barnets vårdtid för
-              familjens första barn. Servicesedel enheterna kan dock ta ut
-              tilläggspris mellan 0-50€/mån/barn. Familjen ska lämna in en
-              utredning över sina bruttoinkomster på en särskild blankett,
-              senast inom två veckor från det att barnet har inlett
-            </P>
-          ),
-          PRESCHOOL: (
-            <P>
-              Förskoleundervisning är avgiftsfri, men för småbarnspedagogik i
-              samband med förskoleundervisning uppbärs en avgift. Om barnet
-              deltar i småbarnspedagogisk verksamhet i samband med
-              förskoleundervisning ska familjen lämna in en utredning över sina
-              bruttoinkomster på en särskild blankett, senast inom två veckor
-              från det att barnet har inlett.
-            </P>
-          ),
-          CLUB: <P />
-        },
-        emphasis: (
-          <strong>
-            Om familjen samtycker till den högsta avgiften behövs ingen
-            inkomstutredning.
-          </strong>
-        ),
-        checkbox:
-          'Jag ger mitt samtycke till att betala den högsta avgiften. Samtycket gäller tills vidare, tills jag meddelar något annat.',
-        links: (
-          <P>
-            Mer information om småbarnspedagogikens avgifter, servicesedelns
-            tilläggspris och blanketten för inkomstutredning finns här:
-            <br />
-            <a
-              href="https://www.espoo.fi/sv/fostran-och-utbildning/smabarnspedagogik/klientavgifterna-smabarnspedagogik"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Avgifter för småbarnspedagogik
-            </a>
-          </P>
-        )
-      },
       additionalDetails: {
         title: 'Övriga tilläggsuppgifter',
         otherInfoLabel: 'Övriga tilläggsuppgifter',
@@ -2160,6 +2146,10 @@ const sv: Translations = {
         title: 'Lägg till ett telefonnummer',
         description: 'Du kan nås i brådskande ärenden.'
       },
+      ADD_TO_HOME_SCREEN: {
+        title: 'Lägg till eVaka på hemskärmen',
+        description: 'Du får påminnelser direkt till din telefon.'
+      },
       ADD_WEAK_LOGIN: {
         title: 'Lägg till en inloggningsmetod',
         description:
@@ -2267,8 +2257,18 @@ const sv: Translations = {
           `${v} eller ${v > 1 ? 'flera specialtecken' : 'fler specialtecken'}`
       },
       unacceptablePassword: 'Lösenordet är för lätt att gissa',
+      disableCredentials: 'Ta bort',
+      disableConfirmTitle: 'Vill du ta bort e-postinloggningen?',
+      disableConfirmText:
+        'Du kan inte längre logga in med e-postadress och lösenord. Du loggas ut från andra enheter där du är inloggad.',
+      disableConfirmNoPasskeys:
+        'I fortsättningen kan du logga in med stark identifiering via Suomi.fi. Du har inga inloggningsnycklar, så det är ditt enda sätt att logga in.',
+      disableConfirmHasPasskeys:
+        'I fortsättningen kan du logga in med en inloggningsnyckel eller med stark identifiering via Suomi.fi.',
+      disableConfirmReactivate:
+        'Du kan vid behov ta e-postinloggningen i bruk igen senare.',
       usernameConflict: (username: string): ReactNode =>
-        `Användarnamnet ${username} används redan av en annan person`
+        `Användarnamnet ${username} används redan av en annan person. Du kan ta e-postinloggningen i bruk genom att byta din e-postadress i dina uppgifter och bekräfta den nya adressen.`
     },
     passkeysSection: {
       title: 'Inloggning med inloggningsnyckel',

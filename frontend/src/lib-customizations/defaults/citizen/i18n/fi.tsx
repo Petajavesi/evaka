@@ -253,7 +253,7 @@ export default {
           Kirjautuminen pääsyavaimella keskeytyi. Yritä uudelleen, kirjaudu
           sähköpostiosoitteella tai{' '}
           <a href={strongLoginUri}>tunnistaudu Suomi.fi-palvelussa</a> ja luo
-          itsellesi uusi pääsyavain.
+          itsellesi uusi pääsyavain omissa tiedoissa.
         </>
       ),
       usedLast: 'Käytit viimeksi'
@@ -299,6 +299,38 @@ export default {
     unansweredChildDocumentFillIn: 'Täytä asiakirja',
     unansweredChildDocumentWeakAuthInfo:
       'Asiakirjan täyttäminen vaatii vahvan tunnistautumisen.'
+  },
+  pwa: {
+    install: {
+      text: 'Voit käyttää eVakaa kuin sovellusta, kun lisäät sen kotinäytölle.',
+      action: 'Lisää eVaka kotinäytölle',
+      device: 'iPhone tai iPad',
+      stepsHeading: 'Toimi näin',
+      steps: [
+        <>
+          Napauta selaimen <strong>Jaa</strong>-kuvaketta.
+        </>,
+        <>
+          Vieritä Jaa-valikkoa alas ja valitse{' '}
+          <strong>Lisää Koti-valikkoon</strong>.
+        </>,
+        <>
+          Napauta <strong>Lisää</strong>.
+        </>,
+        <>
+          Etsi ja avaa <strong>eVaka</strong> kotinäytöltä, ja ota käyttöön{' '}
+          <strong>Push-ilmoitukset</strong>.
+        </>
+      ]
+    },
+    installSuggestion: {
+      title: 'Tärkeät ilmoitukset laitteeseen',
+      dismissedNote:
+        'Lisää eVaka kotinäytölle -ohjeet löytyvät myös Omat tiedot -valikosta.'
+    },
+    homeScreenSection: {
+      title: 'Lisää eVaka kotinäytölle'
+    }
   },
   errorPage: {
     reload: 'Lataa sivu uudelleen',
@@ -764,7 +796,11 @@ export default {
               <P>
                 Lisätietoa varhaiskasvatuksen maksuista, tuloselvityksen
                 toimittamisesta ja palvelusetelin lisämaksusta löydät täältä:{' '}
-                <a href="https://www.espoo.fi/fi/kasvatus-ja-opetus/varhaiskasvatus/maksut-varhaiskasvatuksessa">
+                <a
+                  href="https://www.espoo.fi/fi/kasvatus-ja-opetus/varhaiskasvatus/maksut-varhaiskasvatuksessa"
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   Maksut varhaiskasvatuksessa
                 </a>
                 .
@@ -1452,55 +1488,6 @@ export default {
         removePreferredUnitScreenReaderMessage: (unitName: string) =>
           `Hakutoive ${unitName} poistettu`
       },
-      fee: {
-        title: 'Varhaiskasvatusmaksu',
-        info: {
-          DAYCARE: (
-            <P>
-              Kunnallisen varhaiskasvatuksen asiakasmaksut ja palvelusetelin
-              omavastuuosuus määräytyvät prosenttiosuutena perheen
-              bruttotuloista. Maksut vaihtelevat perheen koon ja tulojen sekä
-              varhaiskasvatusajan mukaan maksuttomasta varhaiskasvatuksesta
-              enintään 288 euron kuukausimaksuun lasta kohden.
-              Palveluseteliyksiköissä voidaan kuitenkin periä 0-50€/kk/lapsi
-              lisämaksu. Perhe toimittaa tuloselvityksen bruttotuloistaan
-              tuloselvityslomakkeella, viimeistään kahden viikon kuluessa siitä,
-              kun lapsi on aloittanut varhaiskasvatuksessa.
-            </P>
-          ),
-          PRESCHOOL: (
-            <P>
-              Esiopetus on maksutonta, mutta siihen liittyvä varhaiskasvatus on
-              maksullista. Jos lapsi osallistuu liittyvään varhaiskasvatukseen,
-              perhe toimittaa tuloselvityksen bruttotuloistaan
-              tuloselvityslomakkeella viimeistään kahden viikon kuluessa siitä,
-              kun lapsi on aloittanut varhaiskasvatuksessa.
-            </P>
-          ),
-          CLUB: <P />
-        },
-        emphasis: (
-          <strong>
-            Tuloselvitystä ei tarvita, jos perhe suostuu korkeimpaan maksuun.
-          </strong>
-        ),
-        checkbox:
-          'Annan suostumuksen korkeimpaan maksuun. Suostumus on voimassa toistaiseksi, kunnes toisin ilmoitan.',
-        links: (
-          <P>
-            Lisätietoa varhaiskasvatuksen maksuista, palvelusetelin lisämaksusta
-            ja tuloselvityslomakkeen löydät täältä:
-            <br />
-            <a
-              href="https://www.espoo.fi/fi/kasvatus-ja-opetus/varhaiskasvatus/maksut-varhaiskasvatuksessa"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Maksut varhaiskasvatuksessa
-            </a>
-          </P>
-        )
-      },
       additionalDetails: {
         title: 'Muut lisätiedot',
         otherInfoLabel: 'Hakuun liittyvät lisätiedot',
@@ -2170,6 +2157,10 @@ export default {
         title: 'Lisää puhelinnumero',
         description: 'Sinut tavoitetaan kiireellisissä asioissa.'
       },
+      ADD_TO_HOME_SCREEN: {
+        title: 'Lisää eVaka kotinäytölle',
+        description: 'Saat muistutukset suoraan puhelimeesi.'
+      },
       ADD_WEAK_LOGIN: {
         title: 'Luo kirjautumistapa',
         description:
@@ -2277,8 +2268,18 @@ export default {
           `vähintään ${v} ${v > 1 ? 'erikoismerkkiä' : 'erikoismerkki'}`
       },
       unacceptablePassword: 'Salasana on liian helposti arvattava',
+      disableCredentials: 'Poista käytöstä',
+      disableConfirmTitle: 'Poistetaanko sähköpostikirjautuminen käytöstä?',
+      disableConfirmText:
+        'Et voi enää kirjautua sähköpostilla ja salasanalla. Sinut kirjataan ulos muilta laitteilta, joilla olet kirjautuneena.',
+      disableConfirmNoPasskeys:
+        'Jatkossa voit kirjautua Suomi.fi-tunnistautumisella. Sinulla ei ole pääsyavaimia, joten se on ainoa kirjautumistapasi.',
+      disableConfirmHasPasskeys:
+        'Jatkossa voit kirjautua pääsyavaimella tai Suomi.fi-tunnistautumisella.',
+      disableConfirmReactivate:
+        'Voit halutessasi ottaa sähköpostikirjautumisen käyttöön myöhemmin uudelleen.',
       usernameConflict: (username: string): ReactNode =>
-        `Käyttäjätunnus ${username} on jo käytössä toisella henkilöllä`
+        `Käyttäjätunnus ${username} on jo käytössä toisella henkilöllä. Voit ottaa sähköpostikirjautumisen käyttöön vaihtamalla sähköpostiosoitteesi omissa tiedoissasi ja vahvistamalla uuden osoitteen.`
     },
     passkeysSection: {
       title: 'Pääsyavainkirjautuminen',

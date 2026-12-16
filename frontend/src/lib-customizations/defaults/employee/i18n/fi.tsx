@@ -600,6 +600,7 @@ export const fi = {
       secondGuardian: {
         title: 'Ilmoitetun toisen aikuisen tiedot',
         checkboxLabel: 'Hakija on ilmoittanut toisen huoltajan tiedot',
+        agreementStatusNotSet: 'Huoltajat asuvat samassa osoitteessa',
         exists: 'Lapsella on toinen huoltaja',
         sameAddress: 'Toinen huoltaja asuu samassa osoitteessa',
         separated: 'Toinen huoltaja asuu eri osoitteessa',
@@ -620,7 +621,6 @@ export const fi = {
       applicationInfo: 'Hakemuksen lisätiedot',
       allergies: 'Allergiat',
       diet: 'Erityisruokavalio',
-      maxFeeAccepted: 'Suostumus korkeimpaan maksuun',
       serviceWorkerAttachmentsTitle: 'Palveluohjauksen liitteet',
       noAttachments: 'Ei liitteitä'
     },
@@ -3116,8 +3116,7 @@ export const fi = {
         return: 'Palaa'
       },
       income: {
-        title: 'Perheen tulotiedot',
-        maxFeeAccepted: 'Huoltajan suostumus korkeimpaan maksuluokkaan.'
+        title: 'Perheen tulotiedot'
       },
       child: {
         ssn: 'Henkilötunnus',
@@ -3537,7 +3536,13 @@ export const fi = {
       modalEntryTextLabel: 'Päätökselle tuleva teksti',
       removedFromUse: 'Poistettu käytöstä',
       unitLanguageUnsupported:
-        'Valittu yksikkö on ruotsinkielinen, mutta ruotsinkieliset päätökset eivät ole käytössä. Vaihda yksikkö tai ota yhteyttä pääkäyttäjään.'
+        'Valittu yksikkö on ruotsinkielinen, mutta ruotsinkieliset päätökset eivät ole käytössä. Vaihda yksikkö tai ota yhteyttä pääkäyttäjään.',
+      unitLanguageChangeModal: {
+        title: 'Yksilölliset perustelut poistetaan',
+        text: 'Valitsemasi yksikkö on erikielinen kuin nykyinen, joten päätökselle valitut yksilölliset perustelut poistetaan. Voit valita uudet perustelut yksikön vaihtamisen jälkeen.',
+        resolve: 'Vaihda yksikkö',
+        reject: 'Peruuta'
+      }
     }
   },
   reports: {
@@ -4010,7 +4015,7 @@ export const fi = {
     incompleteIncomes: {
       title: 'Puuttuvat tulotiedot',
       description:
-        'Raportti vanhemmista, joiden tulotiedot ovat vanhentuneet, mutta lapsella on vielä sijoitus aktiivinen.',
+        'Raportti aikuisista, joiden tulotiedot ovat vanhentuneet ja joiden perheessä lapsella on voimassa oleva maksullinen sijoitus. Raportilla ei näytetä aikuisia, joiden samassa taloudessa asuva puoliso on antanut suostumuksen korkeimpaan maksuun.',
       validFrom: 'Alkupäivämäärä',
       fullName: 'Nimi',
       daycareName: 'Päiväkoti',
@@ -4168,6 +4173,20 @@ export const fi = {
       childCorrectedPostalCode: 'Lapsen uusi postinumero',
       childCorrectedCity: 'Lapsen uusi postitoimipaikka',
       applicationSentDateRange: 'Hakemus lähetetty välillä'
+    },
+    koskiErrors: {
+      title: 'Koski-virheet',
+      description: 'Koski-tiedonsiirroissa tapahtuneet virheet',
+      age: 'Virheen ikä (päivää)',
+      child: 'Lapsi',
+      unit: 'Yksikkö',
+      type: 'Opiskeluoikeuden tyyppi',
+      studyRightType: {
+        PRESCHOOL: 'Esiopetus',
+        PREPARATORY: 'Valmistava opetus'
+      },
+      error: 'Virhe',
+      updated: 'Päivitetty viimeksi'
     },
     vardaChildErrors: {
       title: 'Varda-lapsivirheet',
@@ -5355,13 +5374,15 @@ export const fi = {
     },
     individual: {
       title: 'Yksilölliset perustelut',
+      sectionTitle: {
+        FI: 'Yksilölliset perustelut, suomenkieliset yksiköt',
+        SV: 'Yksilölliset perustelut, ruotsinkieliset yksiköt'
+      },
       addNew: 'Lisää yksilöllinen perustelu',
       statusActive: 'Käytettävissä',
       statusRemoved: 'Poistettu käytöstä',
-      titleFi: 'Sisäinen nimi',
-      titleSv: 'Sisäinen nimi',
-      textFi: 'Päätökselle tuleva teksti',
-      textSv: 'Päätökselle tuleva teksti',
+      titleField: 'Sisäinen nimi',
+      textField: 'Päätökselle tuleva teksti',
       removed: 'Poistettu käytöstä',
       cancel: 'Peruuta',
       saveAndActivate: 'Ota käyttöön',

@@ -13,6 +13,7 @@ import evaka.core.Sensitive
 import evaka.core.absence.AbsenceCategory
 import evaka.core.absence.AbsenceType
 import evaka.core.absence.getAbsencesOfChildByDate
+import evaka.core.application.ApplicationAttachmentType
 import evaka.core.application.ApplicationDetails
 import evaka.core.application.ApplicationForm
 import evaka.core.application.ApplicationOrigin
@@ -161,6 +162,7 @@ import evaka.core.shared.domain.EvakaClock
 import evaka.core.shared.domain.FiniteDateRange
 import evaka.core.shared.domain.HelsinkiDateTime
 import evaka.core.shared.domain.NotFound
+import evaka.core.shared.domain.OfficialLanguage
 import evaka.core.shared.domain.TimeRange
 import evaka.core.shared.domain.Translatable
 import evaka.core.shared.domain.UiLanguage
@@ -1232,6 +1234,39 @@ UPDATE placement SET end_date = ${bind(req.endDate)}, termination_requested_date
                 }
             }
             .key
+    }
+
+    @PostMapping(
+        "/application-attachment/{applicationId}",
+        consumes = [MediaType.MULTIPART_FORM_DATA_VALUE],
+    )
+    fun createApplicationAttachment(
+        db: Database,
+        clock: EvakaClock,
+        @PathVariable applicationId: ApplicationId,
+        @RequestParam employeeId: EmployeeId,
+        @RequestParam type: ApplicationAttachmentType,
+        @RequestPart("file") file: MultipartFile,
+    ): AttachmentId {
+        return db.connect { dbc ->
+            dbc.transaction { tx ->
+                val id =
+                    tx.insertAttachment(
+                        AuthenticatedUser.Employee(employeeId, emptySet()),
+                        clock.now(),
+                        file.originalFilename ?: file.name,
+                        file.contentType ?: "image/jpeg",
+                        AttachmentParent.Application(applicationId),
+                        type = type,
+                    )
+                documentClient.upload(
+                    DocumentKey.Attachment(id),
+                    file.bytes,
+                    file.contentType ?: "image/jpeg",
+                )
+                id
+            }
+        }
     }
 
     @PostMapping("/document-templates")
@@ -2763,10 +2798,9 @@ data class DevDecisionReasoningGeneric(
 data class DevDecisionReasoningIndividual(
     val id: DecisionIndividualReasoningId = DecisionIndividualReasoningId(UUID.randomUUID()),
     val collectionType: DecisionReasoningCollectionType,
-    val titleFi: String,
-    val titleSv: String,
-    val textFi: String,
-    val textSv: String,
+    val language: OfficialLanguage,
+    val title: String,
+    val text: String,
     val removedAt: HelsinkiDateTime? = null,
     val createdAt: HelsinkiDateTime = HelsinkiDateTime.now(),
     val modifiedAt: HelsinkiDateTime = HelsinkiDateTime.now(),

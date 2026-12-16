@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
-import type { FeatureFlags } from 'lib-customizations/types'
+import type { FeatureFlags } from 'lib-common/feature-flags'
 
 import type { Env } from './env'
 import { env } from './env'
@@ -52,7 +52,8 @@ const prod: FeatureFlags = {
   absenceApplications: true,
   showMetadataToCitizen: true,
   placementDesktop: true,
-  employeeLanguageSelection: true
+  employeeLanguageSelection: true,
+  citizenPwa: false
 }
 
 const features: Features = {
@@ -64,12 +65,16 @@ const features: Features = {
     nekkuIntegration: false,
     forceUnpublishDocumentTemplate: true,
     serviceApplications: true,
-    showCitizenApplicationPreschoolTerms: true
+    showCitizenApplicationPreschoolTerms: true,
+    sharedApplicationEditor: true,
+    citizenPwa: true
   },
   staging: {
     ...prod,
     environmentLabel: 'Staging',
-    forceUnpublishDocumentTemplate: true
+    forceUnpublishDocumentTemplate: true,
+    sharedApplicationEditor: true,
+    citizenPwa: true
   },
   prod
 }

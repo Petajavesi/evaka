@@ -604,6 +604,7 @@ export const sv: typeof fi = {
         title: 'Uppgifter om meddelad andra vuxen',
         checkboxLabel:
           'Sökande har meddelat den andra vårdnadshavarens uppgifter',
+        agreementStatusNotSet: 'Vårdnadshavare bor på samma adress',
         exists: 'Barnet har en annan vårdnadshavare',
         sameAddress: 'Andra vårdnadshavaren bor på samma adress',
         separated: 'Andra vårdnadshavaren bor på annan adress',
@@ -626,7 +627,6 @@ export const sv: typeof fi = {
       applicationInfo: 'Ansökans tilläggsuppgifter',
       allergies: 'Allergier',
       diet: 'Specialdiet',
-      maxFeeAccepted: 'Samtycke till högsta avgift',
       serviceWorkerAttachmentsTitle: 'Bilagor från servicerådgivningen',
       noAttachments: 'Inga bilagor'
     },
@@ -3141,8 +3141,7 @@ export const sv: typeof fi = {
         return: 'Tillbaka'
       },
       income: {
-        title: 'Familjens inkomstuppgifter',
-        maxFeeAccepted: 'Vårdnadshavarens samtycke till högsta avgiftsklass.'
+        title: 'Familjens inkomstuppgifter'
       },
       child: {
         ssn: 'Personbeteckning',
@@ -3568,7 +3567,13 @@ export const sv: typeof fi = {
       modalEntryTextLabel: 'Text som visas i beslutet',
       removedFromUse: 'Tagen ur bruk',
       unitLanguageUnsupported:
-        'Den valda enheten är svenskspråkig, men svenskspråkiga beslut är inte i bruk. Byt enhet eller kontakta administratören.'
+        'Den valda enheten är svenskspråkig, men svenskspråkiga beslut är inte i bruk. Byt enhet eller kontakta administratören.',
+      unitLanguageChangeModal: {
+        title: 'De individuella motiveringarna tas bort',
+        text: 'Enheten du valde har ett annat språk än den nuvarande, så de individuella motiveringar som valts för beslutet tas bort. Du kan välja nya motiveringar efter att du bytt enhet.',
+        resolve: 'Byt enhet',
+        reject: 'Avbryt'
+      }
     }
   },
   reports: {
@@ -4044,7 +4049,7 @@ export const sv: typeof fi = {
     incompleteIncomes: {
       title: 'Saknade inkomstuppgifter',
       description:
-        'Rapport över föräldrar vars inkomstuppgifter har föråldrats, men barnet har fortfarande en aktiv placering.',
+        'Rapport över vuxna vars inkomstuppgifter har föråldrats och vars familj har ett barn med en gällande avgiftsbelagd placering. Vuxna vars make/maka eller sambo i samma hushåll har gett sitt samtycke till högsta avgiften visas inte i rapporten.',
       validFrom: 'Startdatum',
       fullName: 'Namn',
       daycareName: 'Daghem',
@@ -4201,6 +4206,20 @@ export const sv: typeof fi = {
       childCorrectedPostalCode: 'Barnets nya postnummer',
       childCorrectedCity: 'Barnets nya postanstalt',
       applicationSentDateRange: 'Ansökan skickad mellan'
+    },
+    koskiErrors: {
+      title: 'Koski-fel',
+      description: 'Fel som inträffat vid Koski-dataöverföringar',
+      age: 'Felets ålder (dagar)',
+      child: 'Barn',
+      unit: 'Enhet',
+      type: 'Typ av studierätt',
+      studyRightType: {
+        PRESCHOOL: 'Förskoleundervisning',
+        PREPARATORY: 'Förberedande undervisning'
+      },
+      error: 'Fel',
+      updated: 'Senast uppdaterad'
     },
     vardaChildErrors: {
       title: 'Varda-barnfel',
@@ -5385,13 +5404,15 @@ export const sv: typeof fi = {
     },
     individual: {
       title: 'Individuella motiveringar',
+      sectionTitle: {
+        FI: 'Individuella motiveringar, finskspråkiga enheter',
+        SV: 'Individuella motiveringar, svenskspråkiga enheter'
+      },
       addNew: 'Lägg till individuell motivering',
       statusActive: 'Tillgänglig',
       statusRemoved: 'Borttagen från bruk',
-      titleFi: 'Internt namn',
-      titleSv: 'Internt namn',
-      textFi: 'Text för beslutet',
-      textSv: 'Text för beslutet',
+      titleField: 'Internt namn',
+      textField: 'Text för beslutet',
       removed: 'Borttagen från bruk',
       cancel: 'Avbryt',
       saveAndActivate: 'Ta i bruk',
