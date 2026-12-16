@@ -695,6 +695,14 @@ CREATE TYPE public.timerange AS (
 CREATE DOMAIN public.timerange_non_nullable_range AS public.timerange
 	CONSTRAINT timerange_non_nullable_range_check CHECK (((VALUE IS NOT DISTINCT FROM NULL) OR (((VALUE).start IS NOT NULL) AND ((VALUE)."end" IS NOT NULL))));
 
+-- Name: titania_error_type; Type: TYPE; Schema: public
+
+CREATE TYPE public.titania_error_type AS ENUM (
+    'OVERLAPPING_SHIFT',
+    'ZERO_LENGTH_SHIFT',
+    'REVERSED_SHIFT'
+);
+
 -- Name: ui_language; Type: TYPE; Schema: public
 
 CREATE TYPE public.ui_language AS ENUM (
@@ -2853,6 +2861,7 @@ CREATE TABLE public.fee_decision (
     document_contains_contact_info boolean DEFAULT false NOT NULL,
     process_id uuid,
     archived_at timestamp with time zone,
+    partner_is_codebtor boolean,
     CONSTRAINT "check$head_of_family_is_not_partner" CHECK (((partner_id IS NULL) OR (head_of_family_id <> partner_id))),
     CONSTRAINT "check$valid_range" CHECK ((NOT (lower_inf(valid_during) OR upper_inf(valid_during))))
 );
@@ -3235,7 +3244,8 @@ CREATE TABLE public.invoice_correction (
     created_by uuid NOT NULL,
     modified_at timestamp with time zone NOT NULL,
     modified_by uuid NOT NULL,
-    CONSTRAINT "check$invoice_correction_target_month" CHECK (((target_month IS NULL) OR (EXTRACT(day FROM target_month) = (1)::numeric)))
+    CONSTRAINT "check$invoice_correction_target_month" CHECK (((target_month IS NULL) OR (EXTRACT(day FROM target_month) = (1)::numeric))),
+    CONSTRAINT "check$period_finite" CHECK ((NOT (lower_inf(period) OR upper_inf(period))))
 );
 
 -- Name: invoice_row; Type: TABLE; Schema: public
@@ -4029,9 +4039,11 @@ CREATE TABLE public.titania_errors (
     shift_date date NOT NULL,
     shift_begins time without time zone NOT NULL,
     shift_ends time without time zone NOT NULL,
-    overlapping_shift_begins time without time zone NOT NULL,
-    overlapping_shift_ends time without time zone NOT NULL,
-    id uuid DEFAULT ext.uuid_generate_v1mc() NOT NULL
+    overlapping_shift_begins time without time zone,
+    overlapping_shift_ends time without time zone,
+    id uuid DEFAULT ext.uuid_generate_v1mc() NOT NULL,
+    error_type public.titania_error_type NOT NULL,
+    CONSTRAINT "check$overlapping_shift_only_for_overlaps" CHECK ((((error_type = 'OVERLAPPING_SHIFT'::public.titania_error_type) = (overlapping_shift_begins IS NOT NULL)) AND ((error_type = 'OVERLAPPING_SHIFT'::public.titania_error_type) = (overlapping_shift_ends IS NOT NULL))))
 );
 
 -- Name: vapid_jwt; Type: TABLE; Schema: public
@@ -4127,6 +4139,7 @@ CREATE TABLE public.voucher_value_decision (
     document_contains_contact_info boolean DEFAULT false NOT NULL,
     process_id uuid,
     archived_at timestamp with time zone,
+    partner_is_codebtor boolean,
     CONSTRAINT "check$head_of_family_is_not_partner" CHECK (((partner_id IS NULL) OR (head_of_family_id <> partner_id))),
     CONSTRAINT "check$voucher_value_gte_co_payment" CHECK ((voucher_value >= co_payment)),
     CONSTRAINT non_empty_voucher_value_decisions CHECK (((0 = num_nonnulls(placement_unit_id, placement_type, service_need_fee_coefficient, service_need_voucher_value_coefficient, service_need_fee_description_fi, service_need_fee_description_sv, service_need_voucher_value_description_fi, service_need_voucher_value_description_sv)) OR (8 = num_nonnulls(placement_unit_id, placement_type, service_need_fee_coefficient, service_need_voucher_value_coefficient, service_need_fee_description_fi, service_need_fee_description_sv, service_need_voucher_value_description_fi, service_need_voucher_value_description_sv))))

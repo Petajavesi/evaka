@@ -31,7 +31,7 @@ import Header from './navigation/Header'
 import MobileNav from './navigation/MobileNav'
 import { headerHeightMobile, mobileBottomNavHeight } from './navigation/const'
 import GlobalDialog from './overlay/GlobalDialog'
-import { OverlayContext, OverlayContextProvider } from './overlay/state'
+import { OverlayContextProvider } from './overlay/state'
 import { InstallSuggestion } from './pwa/InstallSuggestion'
 import { PushSuggestion } from './pwa/PushSuggestion'
 import { useStandaloneLayout } from './pwa/installed'
@@ -166,7 +166,6 @@ const Content = React.memo(function Content({
 }) {
   const t = useTranslation()
   const { apiVersion } = useContext(AuthContext)
-  const { modalOpen } = useContext(OverlayContext)
 
   useChildrenStartingNotification()
   useStandaloneLayout()
@@ -175,13 +174,13 @@ const Content = React.memo(function Content({
   return (
     <AppShell>
       <SkipToContent target="main">{t.skipLinks.mainContent}</SkipToContent>
-      <Header ariaHidden={modalOpen} />
+      <Header />
       <InstallSuggestion />
       <PushSuggestion />
       <Notifications apiVersion={apiVersion} sticky offsetTop />
       <ScrollArea ref={scrollAreaRef} data-qa="scroll-area">
         <FullPageContainer>
-          <MainContainer ariaHidden={modalOpen}>{children}</MainContainer>
+          <MainContainer>{children}</MainContainer>
         </FullPageContainer>
       </ScrollArea>
       <MobileNav />
@@ -194,16 +193,14 @@ const Content = React.memo(function Content({
 })
 
 const MainContainer = React.memo(function MainContainer({
-  ariaHidden,
   children
 }: {
-  ariaHidden: boolean
   children: ReactNode
 }) {
   const { user } = useContext(AuthContext)
   const render = useCallback(() => <>{children}</>, [children])
   return (
-    <ScrollableMain aria-hidden={ariaHidden}>
+    <ScrollableMain>
       <UnwrapResult result={user}>{render}</UnwrapResult>
     </ScrollableMain>
   )

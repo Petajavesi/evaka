@@ -1329,7 +1329,12 @@ export const sv: typeof fi = {
         optionStartEndNotValidWarningTitle: (validity: FiniteDateRange) =>
           `Den valda servicebehovstypen är tillgänglig under perioden ${validity.format()}`,
         notFullyValidOptionWarning:
-          'Den valda servicebehovstypen måste vara tillgänglig under hela perioden. Skapa servicebehovet vid behov i två delar.'
+          'Den valda servicebehovstypen måste vara tillgänglig under hela perioden. Skapa servicebehovet vid behov i två delar.',
+        voucherValueMissing: {
+          title: 'Servicebehovet kunde inte sparas',
+          message:
+            'Servicesedelns värde har inte fastställts för den valda servicebehovstypen för hela perioden.'
+        }
       }
     },
     absenceApplications: {
@@ -3415,6 +3420,7 @@ export const sv: typeof fi = {
     modifiedByStaff: 'Personal',
     modifiedByCitizen: (name: string) => `${name} (vårdnadshavare)`,
     modal: {
+      title: 'Anteckning om frånvaro',
       absenceSectionLabel: 'Orsak till frånvaro',
       placementSectionLabel: 'Verksamhetsform som frånvaron gäller',
       saveButton: 'Spara',
@@ -4248,8 +4254,14 @@ export const sv: typeof fi = {
       description: 'Fel i arbetsturer',
       header: 'Titania-export',
       date: 'Datum',
-      shift1: 'Första skiftet',
-      shift2: 'Överlappande skift'
+      error: 'Fel',
+      shift: 'Skift',
+      overlappingShift: 'Överlappande skift',
+      errorTypes: {
+        OVERLAPPING_SHIFT: 'Skiften överlappar',
+        ZERO_LENGTH_SHIFT: 'Skiftet börjar och slutar samtidigt',
+        REVERSED_SHIFT: 'Skiftet slutar innan det börjar'
+      }
     },
     sextet: {
       title: 'Kuusikko kommunernas jämförelse',

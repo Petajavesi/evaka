@@ -38,6 +38,7 @@ import evaka.core.invoicing.domain.VoucherValueDecisionStatus.WAITING_FOR_MANUAL
 import evaka.core.invoicing.domain.VoucherValueDecisionStatus.WAITING_FOR_SENDING
 import evaka.core.invoicing.domain.VoucherValueDecisionSummary
 import evaka.core.invoicing.domain.VoucherValueDecisionType
+import evaka.core.invoicing.domain.financeFreezeDate
 import evaka.core.invoicing.domain.updateEndDatesOrAnnulConflictingDecisions
 import evaka.core.invoicing.service.FinanceDecisionGenerator
 import evaka.core.invoicing.service.VoucherValueDecisionService
@@ -277,7 +278,11 @@ class VoucherValueDecisionController(
                     ids,
                 )
                 val decisions =
-                    tx.getValueDecisionsByIds(ids).onEach { audit.observeDate(it.validFrom) }
+                    ids.map {
+                            tx.getVoucherValueDecision(it)
+                                ?: throw NotFound("Voucher value decision not found with id $it")
+                        }
+                        .onEach { audit.observeDate(it.validFrom) }
                 if (decisions.any { it.status != WAITING_FOR_MANUAL_SENDING }) {
                     throw BadRequest("Voucher value decision cannot be marked sent")
                 }
@@ -296,10 +301,10 @@ class VoucherValueDecisionController(
                     }
                 }
 
-                asyncJobRunner.plan(
+                valueDecisionService.planDecisionNotifications(
                     tx,
-                    ids.map { AsyncJob.SendNewVoucherValueDecisionEmail(decisionId = it) },
-                    runAt = clock.now(),
+                    clock,
+                    decisions,
                 )
             }
         }
@@ -449,7 +454,11 @@ class VoucherValueDecisionController(
                     Action.Person.GENERATE_RETROACTIVE_VOUCHER_VALUE_DECISIONS,
                     id,
                 )
-                generator.createRetroactiveValueDecisions(it, id, body.from, audit)
+                val today = clock.today()
+                if (body.from < financeFreezeDate(today)) {
+                    throw BadRequest("Retroactive decisions cannot start before the finance freeze")
+                }
+                generator.createRetroactiveValueDecisions(it, today, id, body.from, audit)
             }
         }
         audit.log(Audit.VoucherValueDecisionHeadOfFamilyCreateRetroactive, clock)

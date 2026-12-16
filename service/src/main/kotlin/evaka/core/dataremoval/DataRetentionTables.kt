@@ -19,51 +19,54 @@ import evaka.core.dataremoval.Handler.ADULT
 import evaka.core.dataremoval.Handler.CHILD
 import evaka.core.dataremoval.Integration.KOSKI
 import evaka.core.dataremoval.Integration.VARDA
+import evaka.core.invoicing.domain.FINANCE_FREEZE_PERIOD
 import evaka.core.shared.ChildImageId
 import evaka.core.shared.DatabaseTable
 import evaka.core.shared.async.AsyncJob
 import java.time.Period
 
-/**
- * Finance decisions are regenerated for any period, so the family and income data they are based on
- * cannot be deleted before a freeze of old decisions exists
- */
-const val FINANCE_FREEZE_IMPLEMENTED = false
-
-/**
- * Once the freeze exists, the finance decisions of a period older than this are never regenerated
- */
-val FINANCE_FREEZE: Period = Period.ofYears(5)
-
-/**
- * Some foreign keys into `person` or `child` still cascade without being declared, so a real run
- * would delete their rows unseen. Until they are declared, only dry runs are allowed.
- * `DataRetentionSchemaTest` checks this against its list of those keys.
- */
-const val ALL_CASCADING_FOREIGN_KEYS_DECLARED = false
+/** A month past the finance freeze, so that nothing the generator still reads is deleted */
+val FINANCE_FREEZE_WITH_MARGIN: Period = FINANCE_FREEZE_PERIOD.plusMonths(1)
 
 private val oneMonth = Period.ofMonths(1)
+private val twoMonths = Period.ofMonths(2)
+private val sixMonths = Period.ofMonths(6)
 private val oneYear = Period.ofYears(1)
+private val fiveYears = Period.ofYears(5)
 private val tenYears = Period.ofYears(10)
-
-fun ageAtLeast(years: Int) =
-    After(Period.ofYears(years), GraphTableColumn("person", "date_of_birth"))
 
 private val lastPlacementEnd = GraphTableColumn("placement", "end_date")
 
+private val oneYearAfterLastPlacement = After(oneYear, lastPlacementEnd)
+private val fiveYearsAfterLastPlacement = After(fiveYears, lastPlacementEnd)
 private val tenYearsAfterLastPlacement = After(tenYears, lastPlacementEnd)
 
-private val feeDecisionValidityEnd = OwnColumn("valid_during", FINITE_DATE_RANGE_END)
+/**
+ * Ten years after the child's last placement, or after the end of the rows' period when the child
+ * has no placements, and never before the finance freeze has passed the end of the rows' period
+ */
+private fun childFinanceRule(periodEnd: DateSource) =
+    AllOf(
+        After(FINANCE_FREEZE_WITH_MARGIN, periodEnd),
+        Coalesce(After(tenYears, lastPlacementEnd), After(tenYears, periodEnd)),
+    )
 
 /**
- * The tables handled so far and their expiration rules. The rules are placeholders until the
- * retention periods are decided, and the tables not yet declared are listed in
- * `DataRetentionSchemaTest`.
+ * Ten years after the last placement of the children of each row, or after the end of the row's
+ * period when none of them has placements, and never before the finance freeze has passed the end
+ * of the rows' period
  */
-fun buildDataRetentionSchema(
-    financeFreezeImplemented: Boolean = FINANCE_FREEZE_IMPLEMENTED
-): SchemaDefinition {
-    val financeFreezeExists = if (financeFreezeImplemented) Always else Never
+private fun headOfFamilyFinanceRule(
+    periodEnd: DateSource,
+    childrenPlacementOrPeriodEnd: DateSource,
+) =
+    AllOf(
+        After(FINANCE_FREEZE_WITH_MARGIN, periodEnd),
+        After(tenYears, childrenPlacementOrPeriodEnd),
+    )
+
+/** The tables whose rows the algorithm deletes or waits for, and their expiration rules */
+fun buildDataRetentionSchema(valueDecisionCapacityFactorEnabled: Boolean): SchemaDefinition {
     return SchemaDefinition(
         listOf(
             HandledTable(
@@ -83,7 +86,12 @@ fun buildDataRetentionSchema(
                 handledBy = CHILD,
                 references = listOf(primaryReference("id", referencedTable = "person")),
                 auditIdType = DatabaseTable.Person::class,
-                expirationRule = ageAtLeast(SAFE_DATA_REMOVAL_AGE.toInt()),
+                expirationRule =
+                    After(
+                            sixMonths,
+                            GraphTableColumn("person", "created", TIMESTAMP_WITH_TIME_ZONE),
+                        )
+                        .safeFor(KOSKI, VARDA),
             ),
             HandledTable(
                 name = "placement",
@@ -96,38 +104,46 @@ fun buildDataRetentionSchema(
                             referencedTable = "application",
                             alsoNull = listOf("source"),
                         ),
+                        optionalReference(
+                            "source_service_application_id",
+                            referencedTable = "service_application",
+                            alsoNull = listOf("source"),
+                        ),
                     ),
-                bundledBy = "child",
                 auditIdType = DatabaseTable.Placement::class,
                 expirationRule =
-                    AllOf(financeFreezeExists, After(tenYears, OwnColumn("end_date")))
+                    AllOf(
+                            After(FINANCE_FREEZE_WITH_MARGIN, OwnColumn("end_date")),
+                            After(tenYears, OwnColumn("end_date")),
+                        )
                         .safeFor(KOSKI, VARDA),
+                bundledBy = "child",
             ),
             HandledTable(
                 name = "service_need",
                 handledBy = CHILD,
                 references =
                     listOf(primaryReference("placement_id", referencedTable = "placement")),
-                bundledBy = "placement",
                 auditIdType = DatabaseTable.ServiceNeed::class,
-                expirationRule = financeFreezeExists.safeFor(VARDA),
+                expirationRule = Always.safeFor(VARDA),
+                bundledBy = "placement",
             ),
             HandledTable(
                 name = "daycare_group_placement",
                 handledBy = CHILD,
                 references =
                     listOf(primaryReference("daycare_placement_id", referencedTable = "placement")),
-                bundledBy = "placement",
                 auditIdType = DatabaseTable.GroupPlacement::class,
                 expirationRule = Always,
+                bundledBy = "placement",
             ),
             HandledTable(
                 name = "backup_care",
                 handledBy = CHILD,
                 references = listOf(primaryReference("child_id", referencedTable = "child")),
                 auditIdType = DatabaseTable.BackupCare::class,
-                expirationRule =
-                    Coalesce(tenYearsAfterLastPlacement, After(oneYear, OwnColumn("end_date"))),
+                expirationRule = Always,
+                bundledBy = "child",
             ),
             HandledTable(
                 name = "application",
@@ -140,8 +156,8 @@ fun buildDataRetentionSchema(
                 auditIdType = DatabaseTable.Application::class,
                 expirationRule =
                     AllOf(
+                            Coalesce(tenYearsAfterLastPlacement, Always),
                             Coalesce(
-                                tenYearsAfterLastPlacement,
                                 After(tenYears, OwnColumn("sentdate")),
                                 After(tenYears, OwnColumn("created_at", TIMESTAMP_WITH_TIME_ZONE)),
                             ),
@@ -154,9 +170,9 @@ fun buildDataRetentionSchema(
                 handledBy = CHILD,
                 references =
                     listOf(primaryReference("application_id", referencedTable = "application")),
-                bundledBy = "application",
                 auditIdType = DatabaseTable.ApplicationNote::class,
                 expirationRule = Always,
+                bundledBy = "application",
             ),
             HandledTable(
                 name = "application_other_guardian",
@@ -166,43 +182,43 @@ fun buildDataRetentionSchema(
                         primaryReference("application_id", referencedTable = "application"),
                         secondaryReference("guardian_id", referencedTable = "person"),
                     ),
-                bundledBy = "application",
                 identifiedByCols = listOf("application_id", "guardian_id"),
                 expirationRule = Always,
+                bundledBy = "application",
             ),
             HandledTable(
                 name = "placement_plan",
                 handledBy = CHILD,
                 references =
                     listOf(primaryReference("application_id", referencedTable = "application")),
-                bundledBy = "application",
                 auditIdType = DatabaseTable.PlacementPlan::class,
                 expirationRule = Always,
+                bundledBy = "application",
             ),
             HandledTable(
                 name = "placement_draft",
                 handledBy = CHILD,
                 references =
                     listOf(primaryReference("application_id", referencedTable = "application")),
-                bundledBy = "application",
                 identifiedByCols = listOf("application_id"),
                 auditIdType = DatabaseTable.PlacementDraft::class,
                 expirationRule = Always,
+                bundledBy = "application",
             ),
             HandledTable(
                 name = "decision",
                 handledBy = CHILD,
                 references =
                     listOf(primaryReference("application_id", referencedTable = "application")),
-                bundledBy = "application",
                 auditIdType = DatabaseTable.Decision::class,
                 expirationRule =
                     Coalesce(
                             tenYearsAfterLastPlacement,
                             After(tenYears, OwnColumn("sent_date")),
-                            After(tenYears, OwnColumn("created", TIMESTAMP_WITH_TIME_ZONE)),
+                            Always,
                         )
                         .safeFor(VARDA),
+                bundledBy = "application",
                 asyncJobsPlannedOnDelete =
                     AsyncJobsOnDelete(listOf("document_key", "other_guardian_document_key")) { row
                         ->
@@ -215,25 +231,25 @@ fun buildDataRetentionSchema(
                 name = "koski_study_right",
                 handledBy = CHILD,
                 references = listOf(primaryReference("child_id", referencedTable = "child")),
-                bundledBy = "child",
                 auditIdType = DatabaseTable.KoskiStudyRight::class,
                 expirationRule = Always,
+                bundledBy = "child",
             ),
             HandledTable(
                 name = "koski_upload_error",
                 handledBy = CHILD,
                 references = listOf(primaryReference("child_id", referencedTable = "child")),
-                bundledBy = "child",
                 auditIdType = DatabaseTable.KoskiUploadError::class,
                 expirationRule = Always,
+                bundledBy = "child",
             ),
             HandledTable(
                 name = "varda_state",
                 handledBy = CHILD,
                 references = listOf(primaryReference("child_id", referencedTable = "child")),
-                bundledBy = "child",
                 auditIdType = DatabaseTable.VardaState::class,
                 expirationRule = Always,
+                bundledBy = "child",
             ),
             HandledTable(
                 name = "child_images",
@@ -284,10 +300,10 @@ fun buildDataRetentionSchema(
                         primaryReference("document_id", referencedTable = "child_document"),
                         secondaryReference("person_id", referencedTable = "person"),
                     ),
-                bundledBy = "child_document",
                 identifiedByCols = listOf("document_id", "person_id"),
                 independentRows = true,
                 expirationRule = Always,
+                bundledBy = "child_document",
             ),
             HandledTable(
                 name = "child_document_published_version",
@@ -296,10 +312,10 @@ fun buildDataRetentionSchema(
                     listOf(
                         primaryReference("child_document_id", referencedTable = "child_document")
                     ),
-                bundledBy = "child_document",
                 independentRows = true,
                 auditIdType = DatabaseTable.ChildDocumentPublishedVersion::class,
                 expirationRule = Always,
+                bundledBy = "child_document",
                 asyncJobsPlannedOnDelete =
                     AsyncJobsOnDelete(listOf("document_key")) { row ->
                         listOfNotNull(row.valuesByColumn["document_key"]).map {
@@ -316,12 +332,32 @@ fun buildDataRetentionSchema(
                         secondaryReference("guardian_id", referencedTable = "person"),
                     ),
                 identifiedByCols = listOf("guardian_id", "child_id"),
-                expirationRule =
-                    Coalesce(
-                            tenYearsAfterLastPlacement,
-                            After(tenYears, OwnColumn("created", TIMESTAMP_WITH_TIME_ZONE)),
-                        )
-                        .safeFor(VARDA),
+                expirationRule = Always.safeFor(VARDA),
+                bundledBy = "child",
+            ),
+            HandledTable(
+                name = "foster_parent",
+                handledBy = CHILD,
+                references =
+                    listOf(
+                        primaryReference("child_id", referencedTable = "child"),
+                        secondaryReference("parent_id", referencedTable = "person"),
+                    ),
+                auditIdType = DatabaseTable.FosterParent::class,
+                expirationRule = Always,
+                bundledBy = "child",
+            ),
+            HandledTable(
+                name = "guardian_blocklist",
+                handledBy = CHILD,
+                references =
+                    listOf(
+                        primaryReference("child_id", referencedTable = "child"),
+                        secondaryReference("guardian_id", referencedTable = "person"),
+                    ),
+                identifiedByCols = listOf("guardian_id", "child_id"),
+                expirationRule = Always,
+                bundledBy = "child",
             ),
             HandledTable(
                 name = "family_contact",
@@ -332,7 +368,234 @@ fun buildDataRetentionSchema(
                         secondaryReference("contact_person_id", referencedTable = "person"),
                     ),
                 auditIdType = DatabaseTable.FamilyContact::class,
-                expirationRule = Coalesce(After(oneYear, lastPlacementEnd), Always),
+                expirationRule = Coalesce(oneYearAfterLastPlacement, Always),
+            ),
+            HandledTable(
+                name = "absence",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.Absence::class,
+                expirationRule =
+                    AllOf(
+                            After(FINANCE_FREEZE_WITH_MARGIN, OwnColumn("date")),
+                            Coalesce(
+                                fiveYearsAfterLastPlacement,
+                                After(fiveYears, OwnColumn("date")),
+                            ),
+                        )
+                        .safeFor(KOSKI),
+            ),
+            HandledTable(
+                name = "absence_application",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.AbsenceApplication::class,
+                expirationRule =
+                    Coalesce(fiveYearsAfterLastPlacement, After(oneYear, OwnColumn("start_date"))),
+            ),
+            HandledTable(
+                name = "child_attendance",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.ChildAttendance::class,
+                expirationRule =
+                    Coalesce(tenYearsAfterLastPlacement, After(tenYears, OwnColumn("date"))),
+            ),
+            HandledTable(
+                name = "attendance_reservation",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.AttendanceReservation::class,
+                expirationRule =
+                    Coalesce(tenYearsAfterLastPlacement, After(tenYears, OwnColumn("date"))),
+            ),
+            HandledTable(
+                name = "daily_service_time",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.DailyServiceTime::class,
+                expirationRule = Coalesce(tenYearsAfterLastPlacement, Always),
+            ),
+            HandledTable(
+                name = "holiday_questionnaire_answer",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.HolidayQuestionnaireAnswer::class,
+                expirationRule = Coalesce(tenYearsAfterLastPlacement, Always),
+            ),
+            HandledTable(
+                name = "backup_pickup",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.BackupPickup::class,
+                expirationRule = Coalesce(oneYearAfterLastPlacement, Always),
+            ),
+            HandledTable(
+                name = "child_daily_note",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.ChildDailyNote::class,
+                // In practice the scheduled job removeExpiredNotes deletes a note 14 hours after
+                // its last change.
+                expirationRule =
+                    After(Period.ofDays(1), OwnColumn("modified_at", TIMESTAMP_WITH_TIME_ZONE)),
+            ),
+            HandledTable(
+                name = "child_sticky_note",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.ChildStickyNote::class,
+                expirationRule = Coalesce(oneYearAfterLastPlacement, Always),
+            ),
+            HandledTable(
+                name = "nekku_special_diet_choices",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.NekkuSpecialDietChoice::class,
+                expirationRule = Coalesce(oneYearAfterLastPlacement, Always),
+            ),
+            HandledTable(
+                name = "calendar_event_time",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.CalendarEventTime::class,
+                expirationRule = Coalesce(oneYearAfterLastPlacement, Always),
+            ),
+            HandledTable(
+                name = "assistance_factor",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.AssistanceFactor::class,
+                expirationRule =
+                    if (valueDecisionCapacityFactorEnabled)
+                        childFinanceRule(OwnColumn("valid_during", FINITE_DATE_RANGE_END))
+                    else
+                        Coalesce(
+                            tenYearsAfterLastPlacement,
+                            After(tenYears, OwnColumn("valid_during", FINITE_DATE_RANGE_END)),
+                        ),
+            ),
+            HandledTable(
+                name = "daycare_assistance",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.DaycareAssistance::class,
+                expirationRule =
+                    Coalesce(
+                        tenYearsAfterLastPlacement,
+                        After(tenYears, OwnColumn("valid_during", FINITE_DATE_RANGE_END)),
+                    ),
+            ),
+            HandledTable(
+                name = "preschool_assistance",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.PreschoolAssistance::class,
+                expirationRule =
+                    Coalesce(
+                            tenYearsAfterLastPlacement,
+                            After(tenYears, OwnColumn("valid_during", FINITE_DATE_RANGE_END)),
+                        )
+                        .safeFor(KOSKI),
+            ),
+            HandledTable(
+                name = "other_assistance_measure",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.OtherAssistanceMeasure::class,
+                expirationRule =
+                    Coalesce(
+                            tenYearsAfterLastPlacement,
+                            After(tenYears, OwnColumn("valid_during", FINITE_DATE_RANGE_END)),
+                        )
+                        .safeFor(KOSKI),
+            ),
+            HandledTable(
+                name = "assistance_action",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.AssistanceAction::class,
+                expirationRule =
+                    Coalesce(tenYearsAfterLastPlacement, After(tenYears, OwnColumn("end_date"))),
+            ),
+            HandledTable(
+                name = "assistance_action_option_ref",
+                handledBy = CHILD,
+                references =
+                    listOf(primaryReference("action_id", referencedTable = "assistance_action")),
+                identifiedByCols = listOf("action_id", "option_id"),
+                expirationRule = Always,
+                bundledBy = "assistance_action",
+            ),
+            HandledTable(
+                name = "assistance_need_voucher_coefficient",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.AssistanceNeedVoucherCoefficient::class,
+                expirationRule =
+                    if (valueDecisionCapacityFactorEnabled)
+                        Coalesce(
+                            tenYearsAfterLastPlacement,
+                            After(tenYears, OwnColumn("validity_period", FINITE_DATE_RANGE_END)),
+                        )
+                    else childFinanceRule(OwnColumn("validity_period", FINITE_DATE_RANGE_END)),
+            ),
+            HandledTable(
+                name = "pedagogical_document",
+                handledBy = CHILD,
+                references = listOf(primaryReference("child_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.PedagogicalDocument::class,
+                expirationRule =
+                    Coalesce(
+                        tenYearsAfterLastPlacement,
+                        After(tenYears, OwnColumn("created_at", TIMESTAMP_WITH_TIME_ZONE)),
+                    ),
+            ),
+            HandledTable(
+                name = "pedagogical_document_read",
+                handledBy = CHILD,
+                references =
+                    listOf(
+                        primaryReference(
+                            "pedagogical_document_id",
+                            referencedTable = "pedagogical_document",
+                        ),
+                        secondaryReference("person_id", referencedTable = "person"),
+                    ),
+                identifiedByCols = listOf("pedagogical_document_id", "person_id"),
+                expirationRule = Always,
+                bundledBy = "pedagogical_document",
+            ),
+            HandledTable(
+                name = "service_application",
+                handledBy = CHILD,
+                references =
+                    listOf(
+                        primaryReference("child_id", referencedTable = "child"),
+                        secondaryReference("person_id", referencedTable = "person"),
+                    ),
+                auditIdType = DatabaseTable.ServiceApplication::class,
+                expirationRule =
+                    Coalesce(fiveYearsAfterLastPlacement, After(oneYear, OwnColumn("start_date"))),
+            ),
+            HandledTable(
+                name = "fee_alteration",
+                handledBy = CHILD,
+                references = listOf(primaryReference("person_id", referencedTable = "child")),
+                auditIdType = DatabaseTable.FeeAlteration::class,
+                expirationRule =
+                    AllOf(
+                        Coalesce(
+                            After(FINANCE_FREEZE_WITH_MARGIN, OwnColumn("valid_to")),
+                            After(FINANCE_FREEZE_WITH_MARGIN, lastPlacementEnd),
+                            Always,
+                        ),
+                        Coalesce(
+                            After(tenYears, OwnColumn("valid_to")),
+                            After(tenYears, OwnColumn("valid_from")),
+                        ),
+                        Coalesce(tenYearsAfterLastPlacement, Always),
+                    ),
             ),
             HandledTable(
                 name = "voucher_value_decision",
@@ -344,16 +607,7 @@ fun buildDataRetentionSchema(
                         secondaryReference("partner_id", referencedTable = "person"),
                     ),
                 auditIdType = DatabaseTable.VoucherValueDecision::class,
-                expirationRule =
-                    AllOf(
-                            financeFreezeExists,
-                            After(FINANCE_FREEZE, OwnColumn("valid_to")),
-                            Coalesce(
-                                tenYearsAfterLastPlacement,
-                                After(tenYears, OwnColumn("valid_to")),
-                            ),
-                        )
-                        .safeFor(VARDA),
+                expirationRule = childFinanceRule(OwnColumn("valid_to")).safeFor(VARDA),
                 asyncJobsPlannedOnDelete =
                     AsyncJobsOnDelete(listOf("document_key")) { row ->
                         listOfNotNull(row.valuesByColumn["document_key"]).map {
@@ -381,17 +635,14 @@ fun buildDataRetentionSchema(
                 // application.
                 auditIdType = DatabaseTable.Parentship::class,
                 expirationRule =
-                    AllOf(
-                        financeFreezeExists,
-                        AnyOf(
-                            After(FINANCE_FREEZE, OwnColumn("end_date")),
-                            AllOf(
-                                Coalesce(
-                                    After(FINANCE_FREEZE, fridgeChildRelevantPlacementEnd),
-                                    Always,
-                                ),
-                                notWhileFridgeChildRelevantApplicationPending,
+                    AnyOf(
+                        After(FINANCE_FREEZE_WITH_MARGIN, OwnColumn("end_date")),
+                        AllOf(
+                            Coalesce(
+                                After(FINANCE_FREEZE_WITH_MARGIN, fridgeChildRelevantPlacementEnd),
+                                Always,
                             ),
+                            notWhileFridgeChildRelevantApplicationPending,
                         ),
                     ),
             ),
@@ -415,17 +666,17 @@ fun buildDataRetentionSchema(
                 // application.
                 auditIdType = DatabaseTable.Partnership::class,
                 expirationRule =
-                    AllOf(
-                        financeFreezeExists,
-                        AnyOf(
-                            Coalesce(After(FINANCE_FREEZE, OwnColumn("end_date")), Never),
-                            AllOf(
-                                Coalesce(
-                                    After(FINANCE_FREEZE, fridgePartnerRelevantPlacementEnd),
-                                    Always,
+                    AnyOf(
+                        Coalesce(After(FINANCE_FREEZE_WITH_MARGIN, OwnColumn("end_date")), Never),
+                        AllOf(
+                            Coalesce(
+                                After(
+                                    FINANCE_FREEZE_WITH_MARGIN,
+                                    fridgePartnerRelevantPlacementEnd,
                                 ),
-                                notWhileFridgePartnerRelevantApplicationPending,
+                                Always,
                             ),
+                            notWhileFridgePartnerRelevantApplicationPending,
                         ),
                     ),
             ),
@@ -441,8 +692,21 @@ fun buildDataRetentionSchema(
                 auditIdType = DatabaseTable.Income::class,
                 expirationRule =
                     AllOf(
-                        financeFreezeExists,
-                        Coalesce(After(tenYears, OwnColumn("valid_to")), Never),
+                        Coalesce(
+                            After(FINANCE_FREEZE_WITH_MARGIN, OwnColumn("valid_to")),
+                            After(FINANCE_FREEZE_WITH_MARGIN, incomePersonLastFinanceDecisionEnd),
+                            Always,
+                        ),
+                        Coalesce(
+                            After(tenYears, OwnColumn("valid_to")),
+                            AllOf(
+                                After(tenYears, OwnColumn("valid_from")),
+                                Coalesce(
+                                    After(tenYears, incomePersonLastFinanceDecisionEnd),
+                                    Always,
+                                ),
+                            ),
+                        ),
                     ),
             ),
             HandledTable(
@@ -451,7 +715,11 @@ fun buildDataRetentionSchema(
                 references = listOf(primaryReference("person_id", referencedTable = "person")),
                 independentRows = true,
                 auditIdType = DatabaseTable.IncomeStatement::class,
-                expirationRule = After(Period.ZERO, incomeStatementRetentionEnd),
+                expirationRule =
+                    AllOf(
+                        After(Period.ZERO, incomeStatementRetentionEnd),
+                        notWhileIncomeStatementAwaitingHandling,
+                    ),
             ),
             HandledTable(
                 name = "fee_decision",
@@ -463,13 +731,9 @@ fun buildDataRetentionSchema(
                     ),
                 auditIdType = DatabaseTable.FeeDecision::class,
                 expirationRule =
-                    AllOf(
-                            financeFreezeExists,
-                            After(FINANCE_FREEZE, feeDecisionValidityEnd),
-                            Coalesce(
-                                After(tenYears, feeDecisionChildrenPlacementEnd),
-                                After(tenYears, feeDecisionValidityEnd),
-                            ),
+                    headOfFamilyFinanceRule(
+                            OwnColumn("valid_during", FINITE_DATE_RANGE_END),
+                            feeDecisionChildrenPlacementOrValidityEnd,
                         )
                         .safeFor(VARDA),
                 asyncJobsPlannedOnDelete =
@@ -487,9 +751,77 @@ fun buildDataRetentionSchema(
                         primaryReference("fee_decision_id", referencedTable = "fee_decision"),
                         secondaryReference("child_id", referencedTable = "child"),
                     ),
-                bundledBy = "fee_decision",
                 auditIdType = DatabaseTable.FeeDecisionChild::class,
                 expirationRule = Always.safeFor(VARDA),
+                bundledBy = "fee_decision",
+            ),
+            HandledTable(
+                name = "finance_note",
+                handledBy = ADULT,
+                references = listOf(primaryReference("person_id", referencedTable = "person")),
+                auditIdType = DatabaseTable.FinanceNote::class,
+                expirationRule = Always,
+                bundledBy = "person",
+            ),
+            HandledTable(
+                name = "income_notification",
+                handledBy = ADULT,
+                references = listOf(primaryReference("receiver_id", referencedTable = "person")),
+                independentRows = true,
+                auditIdType = DatabaseTable.IncomeNotification::class,
+                expirationRule = After(tenYears, OwnColumn("created", TIMESTAMP_WITH_TIME_ZONE)),
+            ),
+            HandledTable(
+                name = "daily_service_time_notification",
+                handledBy = ADULT,
+                references = listOf(primaryReference("guardian_id", referencedTable = "person")),
+                independentRows = true,
+                auditIdType = DatabaseTable.DailyServiceTimeNotification::class,
+                expirationRule =
+                    After(twoMonths, OwnColumn("created_at", TIMESTAMP_WITH_TIME_ZONE)),
+            ),
+            HandledTable(
+                name = "invoice",
+                handledBy = ADULT,
+                references =
+                    listOf(
+                        primaryReference("head_of_family", referencedTable = "person"),
+                        secondaryReference("codebtor", referencedTable = "person"),
+                    ),
+                auditIdType = DatabaseTable.Invoice::class,
+                expirationRule =
+                    headOfFamilyFinanceRule(
+                        OwnColumn("period_end"),
+                        invoiceChildrenPlacementOrPeriodEnd,
+                    ),
+            ),
+            HandledTable(
+                name = "invoice_row",
+                handledBy = ADULT,
+                references =
+                    listOf(
+                        primaryReference("invoice_id", referencedTable = "invoice"),
+                        secondaryReference("child", referencedTable = "child"),
+                        secondaryReference("correction_id", referencedTable = "invoice_correction"),
+                    ),
+                auditIdType = DatabaseTable.InvoiceRow::class,
+                expirationRule = Always,
+                bundledBy = "invoice",
+            ),
+            HandledTable(
+                name = "invoice_correction",
+                handledBy = ADULT,
+                references =
+                    listOf(
+                        primaryReference("head_of_family_id", referencedTable = "person"),
+                        secondaryReference("child_id", referencedTable = "child"),
+                    ),
+                auditIdType = DatabaseTable.InvoiceCorrection::class,
+                expirationRule =
+                    headOfFamilyFinanceRule(
+                        OwnColumn("period", FINITE_DATE_RANGE_END),
+                        invoiceCorrectionChildPlacementOrPeriodEnd,
+                    ),
             ),
             ExternalTable(
                 name = "message_account",
@@ -499,6 +831,10 @@ fun buildDataRetentionSchema(
                 name = "message_thread",
                 references =
                     listOf(optionalReference("application_id", referencedTable = "application")),
+            ),
+            ExternalTable(
+                name = "message_thread_children",
+                references = listOf(secondaryReference("child_id", referencedTable = "child")),
             ),
             ExternalTable(
                 name = "voucher_value_report_decision",
@@ -513,6 +849,3 @@ fun buildDataRetentionSchema(
         )
     )
 }
-
-/** Built once: the service uses it for every job */
-val dataRetentionSchema: SchemaDefinition = buildDataRetentionSchema()

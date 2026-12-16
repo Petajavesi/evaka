@@ -4,12 +4,12 @@
 
 [tools]
 java = "zulu-25"
-lefthook = "2.1.14"
+lefthook = "2.1.15"
 node = "24.21.0"
 "npm:pm2" = "7.0.4"
-uv = "0.12.17"
+uv = "0.12.20"
 "pipx:reuse" = "6.2.0"
-yarn = "4.18.0"
+yarn = "4.18.1"
 
 [tasks.start]
 description = "Start the development environment"
@@ -323,11 +323,6 @@ rm -f "$RC_FILE.bak"
 echo "Removed eVaka prompt support from $RC_FILE"
 echo "Restart your shell or run: source $RC_FILE"
 """
-
-[tasks.sandbox]
-description = "Manage the Colima VM sandbox"
-dir = ".sandbox"
-run = 'node sandbox.mjs'
 
 [tasks.reset-local-db]
 description = "Drop and recreate the evaka_local development database"

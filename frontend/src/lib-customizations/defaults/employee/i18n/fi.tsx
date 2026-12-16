@@ -1325,7 +1325,12 @@ export const fi = {
         optionStartEndNotValidWarningTitle: (validity: FiniteDateRange) =>
           `Valittu palveluntarvetyyppi on käytettävissä ajalla ${validity.format()}`,
         notFullyValidOptionWarning:
-          'Valitun palveluntarvetyypin täytyy olla käytettävissä koko ajalla. Luo palveluntarve tarvittaessa kahdessa osassa.'
+          'Valitun palveluntarvetyypin täytyy olla käytettävissä koko ajalla. Luo palveluntarve tarvittaessa kahdessa osassa.',
+        voucherValueMissing: {
+          title: 'Palveluntarvetta ei voitu tallentaa',
+          message:
+            'Valitulle palveluntarvetyypille ei ole määritelty palvelusetelin arvoa koko ajalle.'
+        }
       }
     },
     absenceApplications: {
@@ -3387,6 +3392,7 @@ export const fi = {
     modifiedByStaff: 'Henkilökunta',
     modifiedByCitizen: (name: string) => `${name} (huoltaja)`,
     modal: {
+      title: 'Poissaolon merkintä',
       absenceSectionLabel: 'Poissaolon syy',
       placementSectionLabel: 'Toimintamuoto, jota poissaolo koskee',
       saveButton: 'Tallenna',
@@ -4215,8 +4221,14 @@ export const fi = {
       description: 'Titaniasta tuoduista vuorolistoista löydetyt virheet',
       header: 'Titania-vienti',
       date: 'Päivämäärä',
-      shift1: 'Ensimmäinen vuoro',
-      shift2: 'Päällekäinen vuoro'
+      error: 'Virhe',
+      shift: 'Vuoro',
+      overlappingShift: 'Päällekkäinen vuoro',
+      errorTypes: {
+        OVERLAPPING_SHIFT: 'Päällekkäiset vuorot',
+        ZERO_LENGTH_SHIFT: 'Vuoro alkaa ja päättyy samaan aikaan',
+        REVERSED_SHIFT: 'Vuoro päättyy ennen alkua'
+      }
     },
     sextet: {
       title: 'Kuusikkovertailu',
