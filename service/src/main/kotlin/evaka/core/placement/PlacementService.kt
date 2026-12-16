@@ -9,6 +9,7 @@ import evaka.core.application.utils.exhaust
 import evaka.core.daycare.domain.Language
 import evaka.core.daycare.domain.ProviderType
 import evaka.core.daycare.getDaycareGroup
+import evaka.core.daycare.getPreschoolTerms
 import evaka.core.occupancy.familyUnitPlacementCoefficient
 import evaka.core.serviceneed.ServiceNeed
 import evaka.core.serviceneed.ServiceNeedOption
@@ -144,6 +145,37 @@ fun createPlacement(
     )
 }
 
+fun Database.Read.requirePlacementWithinPreschoolTerm(
+    type: PlacementType,
+    period: FiniteDateRange,
+) {
+    when (type) {
+        PlacementType.PRESCHOOL,
+        PlacementType.PREPARATORY ->
+            if (
+                getPreschoolTerms(period).none {
+                    it.finnishPreschool.contains(period) || it.swedishPreschool.contains(period)
+                }
+            )
+                throw BadRequest("Placement must be within a preschool term")
+        PlacementType.PRESCHOOL_DAYCARE,
+        PlacementType.PRESCHOOL_DAYCARE_ONLY,
+        PlacementType.PREPARATORY_DAYCARE ->
+            if (getPreschoolTerms(period).none { it.extendedTerm.contains(period) })
+                throw BadRequest("Placement must be within an extended preschool term")
+        PlacementType.PREPARATORY_DAYCARE_ONLY,
+        PlacementType.PRESCHOOL_CLUB,
+        PlacementType.CLUB,
+        PlacementType.DAYCARE,
+        PlacementType.DAYCARE_PART_TIME,
+        PlacementType.DAYCARE_FIVE_YEAR_OLDS,
+        PlacementType.DAYCARE_PART_TIME_FIVE_YEAR_OLDS,
+        PlacementType.TEMPORARY_DAYCARE,
+        PlacementType.TEMPORARY_DAYCARE_PART_DAY,
+        PlacementType.SCHOOL_SHIFT_CARE -> {}
+    }
+}
+
 @IgnorableReturnValue
 fun Database.Transaction.updatePlacement(
     id: PlacementId,
@@ -158,6 +190,7 @@ fun Database.Transaction.updatePlacement(
     if (endDate.isBefore(startDate)) throw BadRequest("Inverted time range")
 
     val old = getPlacement(id) ?: throw NotFound("Placement $id not found")
+    requirePlacementWithinPreschoolTerm(old.type, FiniteDateRange(startDate, endDate))
     audit
         .add(old.id)
         .add(old.childId)
@@ -640,14 +673,16 @@ SELECT
     c.last_name,
     c.date_of_birth,
     sn.service_needs,
-    default_sno.name_fi AS default_service_need_option_name_fi
+    default_sno.name_fi AS default_service_need_option_name_fi,
+    default_sno.name_sv AS default_service_need_option_name_sv
 FROM missing_group_placement p
 JOIN person c ON p.child_id = c.id
 JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
         'startDate', sn.start_date,
         'endDate', sn.end_date,
-        'nameFi', sno.name_fi
+        'nameFi', sno.name_fi,
+        'nameSv', sno.name_sv
     )), '[]'::jsonb) AS service_needs
     FROM service_need sn
     JOIN service_need_option sno ON sn.option_id = sno.id
@@ -770,6 +805,7 @@ data class MissingGroupPlacement(
     val dateOfBirth: LocalDate,
     @Json val serviceNeeds: List<MissingGroupPlacementServiceNeed>,
     val defaultServiceNeedOptionNameFi: String?,
+    val defaultServiceNeedOptionNameSv: String?,
     val gap: FiniteDateRange,
 )
 
@@ -788,6 +824,7 @@ data class MissingGroupPlacementServiceNeed(
     val startDate: LocalDate,
     val endDate: LocalDate,
     val nameFi: String,
+    val nameSv: String,
 )
 
 data class ChildBasics(

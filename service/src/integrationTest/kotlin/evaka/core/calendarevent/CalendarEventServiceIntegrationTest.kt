@@ -63,6 +63,12 @@ import evaka.core.shared.domain.NotFound
 import evaka.core.shared.domain.RealEvakaClock
 import evaka.core.shared.domain.TimeRange
 import evaka.core.shared.security.PilotFeature
+import evaka.core.webpush.CalendarEventSummary
+import evaka.core.webpush.CitizenPushNotification
+import evaka.core.webpush.DiscussionTimePushNotificationEvent
+import evaka.core.webpush.getPlannedCitizenPushNotifications
+import evaka.core.webpush.insertTestCitizenPushSubscription
+import evaka.core.webpush.mockWebPushEndpoint
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.test.assertEquals
@@ -1717,6 +1723,163 @@ class CalendarEventServiceIntegrationTest : FullApplicationTest(resetDbBeforeEac
     }
 
     @Test
+    fun `calendar event digest is pushed to a guardian who has only a push device`() {
+        db.transaction { tx ->
+            tx.insertTestCitizenPushSubscription(adult1.id, mockWebPushEndpoint(httpPort))
+        }
+        val form =
+            CalendarEventForm(
+                unitId = daycare.id,
+                tree = null,
+                title = "Unit-wide event",
+                description = "uwe",
+                period = FiniteDateRange(today.plusDays(3), today.plusDays(3)),
+                eventType = CalendarEventType.DAYCARE_EVENT,
+            )
+        calendarEventController.createCalendarEvent(dbInstance(), admin, clock, form)
+
+        calendarEventNotificationService.scheduleCalendarEventDigestEmails(db, now)
+        asyncJobRunner.runPendingJobsSync(clock)
+
+        assertEquals(0, MockEmailClient.emails.size)
+        assertEquals(
+            listOf(
+                CitizenPushNotification.CalendarEvents(
+                    listOf(
+                        CalendarEventSummary(
+                            title = "Unit-wide event",
+                            description = "uwe",
+                            period = FiniteDateRange(today.plusDays(3), today.plusDays(3)),
+                            groupNames = emptyList(),
+                        )
+                    )
+                )
+            ),
+            db.read { it.getPlannedCitizenPushNotifications() },
+        )
+    }
+
+    @Test
+    fun `a discussion time reminder is pushed but a reservation is not`() {
+        db.transaction { tx ->
+            tx.insertTestCitizenPushSubscription(adult1.id, mockWebPushEndpoint(httpPort))
+        }
+        val eventTimeForm =
+            CalendarEventTimeForm(
+                date = today.plusDays(2),
+                timeRange = TimeRange(LocalTime.of(8, 0), LocalTime.of(9, 0)),
+            )
+        val form =
+            CalendarEventForm(
+                unitId = daycare.id,
+                tree = mapOf(group1.id to null),
+                title = "Group survey",
+                description = "gsu",
+                period = FiniteDateRange(today.plusDays(3), today.plusDays(3)),
+                eventType = CalendarEventType.DISCUSSION_SURVEY,
+                times = listOf(eventTimeForm),
+            )
+        val event = createCalendarEvent(form)
+
+        calendarEventController.setCalendarEventTimeReservation(
+            dbInstance(),
+            admin,
+            clock,
+            CalendarEventTimeEmployeeReservationForm(event.times.first().id, child1.id),
+        )
+        asyncJobRunner.runPendingJobsSync(RealEvakaClock())
+        calendarEventNotificationService.scheduleDiscussionTimeReminders(db, now)
+        asyncJobRunner.runPendingJobsSync(RealEvakaClock())
+
+        assertEquals(
+            listOf(
+                CitizenPushNotification.DiscussionTime(
+                    event.times.first().id,
+                    DiscussionTimePushNotificationEvent.REMINDER,
+                    today.plusDays(2),
+                    LocalTime.of(8, 0),
+                    LocalTime.of(9, 0),
+                    childName = "${child1.firstName} ${child1.lastName}",
+                    surveyTitle = "Group survey",
+                )
+            ),
+            db.read { it.getPlannedCitizenPushNotifications() },
+        )
+    }
+
+    @Test
+    fun `a discussion time cancellation is pushed only when staff cancelled the reservation`() {
+        db.transaction { tx ->
+            tx.insertTestCitizenPushSubscription(adult1.id, mockWebPushEndpoint(httpPort))
+        }
+        val event =
+            createCalendarEvent(
+                CalendarEventForm(
+                    unitId = daycare.id,
+                    tree = mapOf(group1.id to null),
+                    title = "Group survey",
+                    description = "gsu",
+                    period = FiniteDateRange(today.plusDays(3), today.plusDays(3)),
+                    eventType = CalendarEventType.DISCUSSION_SURVEY,
+                    times =
+                        listOf(
+                            CalendarEventTimeForm(
+                                date = today.plusDays(3),
+                                timeRange = TimeRange(LocalTime.of(8, 0), LocalTime.of(9, 0)),
+                            )
+                        ),
+                )
+            )
+        val eventTimeId = event.times.first().id
+
+        // The guardian reserves and cancels the time themself
+        calendarEventController.addCalendarEventTimeReservation(
+            dbInstance(),
+            guardian,
+            clock,
+            CalendarEventTimeCitizenReservationForm(eventTimeId, child1.id),
+        )
+        calendarEventController.deleteCalendarEventTimeReservation(
+            dbInstance(),
+            guardian,
+            clock,
+            eventTimeId,
+            child1.id,
+        )
+        asyncJobRunner.runPendingJobsSync(RealEvakaClock())
+        assertEquals(emptyList(), db.read { it.getPlannedCitizenPushNotifications() })
+
+        // Staff reserves the time and then cancels it
+        calendarEventController.setCalendarEventTimeReservation(
+            dbInstance(),
+            admin,
+            clock,
+            CalendarEventTimeEmployeeReservationForm(eventTimeId, child1.id),
+        )
+        calendarEventController.setCalendarEventTimeReservation(
+            dbInstance(),
+            admin,
+            clock,
+            CalendarEventTimeEmployeeReservationForm(eventTimeId, null),
+        )
+        asyncJobRunner.runPendingJobsSync(RealEvakaClock())
+        assertEquals(
+            listOf(
+                CitizenPushNotification.DiscussionTime(
+                    eventTimeId,
+                    DiscussionTimePushNotificationEvent.CANCELLED,
+                    today.plusDays(3),
+                    LocalTime.of(8, 0),
+                    LocalTime.of(9, 0),
+                    childName = "${child1.firstName} ${child1.lastName}",
+                    surveyTitle = "Group survey",
+                )
+            ),
+            db.read { it.getPlannedCitizenPushNotifications() },
+        )
+    }
+
+    @Test
     fun `notifications are sent only to appropriate guardians for new discussion surveys`() {
         val email = "example@example.com"
         db.transaction { tx ->
@@ -1881,6 +2044,127 @@ class CalendarEventServiceIntegrationTest : FullApplicationTest(resetDbBeforeEac
             )
         val expectedFromAddress = "${emailEnv.senderNameFi} <${emailEnv.senderAddress}>"
         assertEmails(expectedRecipients, notificationEmailContent, expectedFromAddress)
+    }
+
+    @Test
+    fun `discussion survey notification is not sent when the child already has a reserved time`() {
+        db.transaction { tx ->
+            tx.updatePersonalDetails(
+                adult1.id,
+                PersonalDataUpdate(
+                    preferredName = "",
+                    phone = "",
+                    backupPhone = "",
+                    email = "example@example.com",
+                ),
+            )
+        }
+
+        val event =
+            createCalendarEvent(
+                CalendarEventForm(
+                    unitId = daycare.id,
+                    tree = mapOf(group1.id to setOf(child1.id)),
+                    title = "Child survey",
+                    description = "cs",
+                    period = FiniteDateRange(today.plusDays(3), today.plusDays(3)),
+                    eventType = CalendarEventType.DISCUSSION_SURVEY,
+                    times =
+                        listOf(
+                            CalendarEventTimeForm(
+                                date = today.plusDays(3),
+                                timeRange = TimeRange(LocalTime.of(8, 0), LocalTime.of(9, 0)),
+                            )
+                        ),
+                )
+            )
+        calendarEventController.setCalendarEventTimeReservation(
+            dbInstance(),
+            admin,
+            clock,
+            CalendarEventTimeEmployeeReservationForm(
+                calendarEventTimeId = event.times.first().id,
+                childId = child1.id,
+            ),
+        )
+        // Discard the reservation confirmation emails
+        asyncJobRunner.runPendingJobsSync(RealEvakaClock())
+        MockEmailClient.clear()
+
+        calendarEventNotificationService.scheduleDiscussionSurveyDigests(db, now)
+        asyncJobRunner.runPendingJobsSync(RealEvakaClock())
+
+        assertEquals(0, MockEmailClient.emails.size)
+    }
+
+    @Test
+    fun `discussion survey notification is sent when only a sibling has a reserved time`() {
+        val email = "example@example.com"
+        db.transaction { tx ->
+            tx.updatePersonalDetails(
+                adult1.id,
+                PersonalDataUpdate(
+                    preferredName = "",
+                    phone = "",
+                    backupPhone = "",
+                    email = email,
+                ),
+            )
+            // child1 and child2 are both in group1
+            tx.insertGuardian(adult1.id, child2.id)
+        }
+
+        val event =
+            createCalendarEvent(
+                CalendarEventForm(
+                    unitId = daycare.id,
+                    tree = mapOf(group1.id to null),
+                    title = "Group survey",
+                    description = "gsu",
+                    period = FiniteDateRange(today.plusDays(3), today.plusDays(3)),
+                    eventType = CalendarEventType.DISCUSSION_SURVEY,
+                    times =
+                        listOf(
+                            CalendarEventTimeForm(
+                                date = today.plusDays(3),
+                                timeRange = TimeRange(LocalTime.of(8, 0), LocalTime.of(9, 0)),
+                            )
+                        ),
+                )
+            )
+        calendarEventController.setCalendarEventTimeReservation(
+            dbInstance(),
+            admin,
+            clock,
+            CalendarEventTimeEmployeeReservationForm(
+                calendarEventTimeId = event.times.first().id,
+                childId = child1.id,
+            ),
+        )
+        // Discard the reservation confirmation emails
+        asyncJobRunner.runPendingJobsSync(RealEvakaClock())
+        MockEmailClient.clear()
+
+        calendarEventNotificationService.scheduleDiscussionSurveyDigests(db, now)
+        asyncJobRunner.runPendingJobsSync(RealEvakaClock())
+
+        val notificationEmailContent =
+            emailMessageProvider.discussionSurveyCreationNotification(
+                language = Language.fi,
+                notificationDetails =
+                    DiscussionSurveyCreationNotificationData(
+                        eventId = event.id,
+                        eventTitle = HtmlSafe(event.title),
+                        eventDescription = HtmlSafe(event.description),
+                    ),
+            )
+        val expectedFromAddress = "${emailEnv.senderNameFi} <${emailEnv.senderAddress}>"
+        assertEquals(1, MockEmailClient.emails.size)
+        assertEmails(
+            listOf(adult1.copy(email = email)),
+            notificationEmailContent,
+            expectedFromAddress,
+        )
     }
 
     @Test

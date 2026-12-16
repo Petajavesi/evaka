@@ -259,6 +259,11 @@ const sv: Translations = {
       ),
       usedLast: 'Senast använd'
     },
+    strongLogin: {
+      title: 'Stark autentisering',
+      info: 'För att se detta innehåll krävs stark autentisering. Autentisera dig i Suomi.fi-tjänsten, så kommer du direkt till innehållet.',
+      goToHomepage: 'Gå till hemsidan'
+    },
     applying: {
       title: 'Första gången här?',
       paragraph:
@@ -2177,6 +2182,11 @@ const sv: Translations = {
     editInfo:
       'Vi hämtar ditt namn och din adress i befolkningsdatasystemet. Om de ändras ska du göra en anmälan till myndigheten för digitalisering och befolkningsdata (DVV).',
     tasks: {
+      ADD_EMAIL_AND_PHONE: {
+        title: 'Lägg till en e-postadress och ett telefonnummer',
+        description:
+          'Du kan ta emot e-postmeddelanden och nås i brådskande ärenden.'
+      },
       ADD_EMAIL: {
         title: 'Lägg till en e-postadress',
         description: 'Du kan ta emot e-postmeddelanden.'

@@ -41,6 +41,10 @@ export function useRegisterScrollContainer() {
   return scrollAreaRef
 }
 
+export function getScrollTop(): number {
+  return resolveScrollContainer()?.scrollTop ?? window.scrollY
+}
+
 export function scrollToPos(options: ScrollToOptions, timeout = 0) {
   scrollWithTimeout(() => options, timeout)
 }
@@ -96,6 +100,15 @@ export function scrollRefIntoView(
     timeout,
     blockPosition
   )
+}
+
+/** Scrolls the element of the returned ref into view when [enabled] turns true */
+export function useScrollIntoView<T extends HTMLElement>(enabled: boolean) {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    if (enabled) scrollRefIntoView(ref, 100)
+  }, [enabled])
+  return ref
 }
 
 /** Shows the end of the element, or its start when the element does not fit in view */

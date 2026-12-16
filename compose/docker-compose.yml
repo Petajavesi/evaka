@@ -35,7 +35,7 @@ services:
       retries: 5
 
   valkey:
-    image: valkey/valkey:9.1-alpine
+    image: valkey/valkey:9.2-alpine
     ports:
       - "${EVAKA_REDIS_PORT:-6379}:6379"
     healthcheck:
@@ -45,7 +45,7 @@ services:
       retries: 5
 
   s3-mock:
-    image: adobe/s3mock:5.2.2
+    image: adobe/s3mock:5.2.3
     ports:
       - "${EVAKA_S3_PORT:-9876}:9191"
     volumes:
@@ -78,9 +78,9 @@ services:
     ports:
       - "${EVAKA_IDP_PORT:-9090}:9090"
     environment:
-      SP_ENTITY_ID: "http://localhost:${EVAKA_FRONTEND_PORT:-9099}/api/application/auth/saml/"
-      SP_SSO_CALLBACK_URL: "http://localhost:${EVAKA_FRONTEND_PORT:-9099}/api/application/auth/saml/login/callback"
-      SP_SLO_CALLBACK_URL: "http://localhost:${EVAKA_FRONTEND_PORT:-9099}/api/application/auth/saml/logout/callback"
+      SP_ENTITY_ID: "${TUNNEL_URL:-http://localhost:${EVAKA_FRONTEND_PORT:-9099}}/api/application/auth/saml/"
+      SP_SSO_CALLBACK_URL: "${TUNNEL_URL:-http://localhost:${EVAKA_FRONTEND_PORT:-9099}}/api/application/auth/saml/login/callback"
+      SP_SLO_CALLBACK_URL: "${TUNNEL_URL:-http://localhost:${EVAKA_FRONTEND_PORT:-9099}}/api/application/auth/saml/logout/callback"
 
 volumes:
   db-data:

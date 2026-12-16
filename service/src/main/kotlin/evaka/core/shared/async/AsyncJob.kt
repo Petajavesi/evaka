@@ -21,6 +21,7 @@ import evaka.core.shared.domain.DateRange
 import evaka.core.shared.domain.FiniteDateRange
 import evaka.core.shared.domain.HelsinkiDateTime
 import evaka.core.specialdiet.SpecialDiet
+import evaka.core.webpush.CitizenPushNotification
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
@@ -61,7 +62,7 @@ sealed interface AsyncJob : AsyncJobPayload {
         override val user: AuthenticatedUser? = null
     }
 
-    data class SendPendingDecisionEmail(
+    data class SendPendingDecisionNotification(
         val guardianId: PersonId,
         val language: String?,
         val decisionIds: List<DecisionId>,
@@ -93,6 +94,13 @@ sealed interface AsyncJob : AsyncJobPayload {
     data class SendCitizenMessagePushNotification(
         val recipient: MessageRecipientId,
         val subscription: CitizenPushSubscriptionId,
+    ) : AsyncJob {
+        override val user: AuthenticatedUser? = null
+    }
+
+    data class SendCitizenPushNotification(
+        val subscription: CitizenPushSubscriptionId,
+        val notification: CitizenPushNotification,
     ) : AsyncJob {
         override val user: AuthenticatedUser? = null
     }
@@ -256,7 +264,19 @@ sealed interface AsyncJob : AsyncJobPayload {
         override val user: AuthenticatedUser? = null
     }
 
+    data class DeleteFeeDecisionPdf(val key: String) : AsyncJob {
+        override val user: AuthenticatedUser? = null
+    }
+
+    data class DeleteVoucherValueDecisionPdf(val key: String) : AsyncJob {
+        override val user: AuthenticatedUser? = null
+    }
+
     data object DeleteExpiredData : AsyncJob {
+        override val user: AuthenticatedUser? = null
+    }
+
+    data class DeleteExpiredPersonData(val personId: PersonId, val dryRun: Boolean) : AsyncJob {
         override val user: AuthenticatedUser? = null
     }
 
@@ -280,6 +300,8 @@ sealed interface AsyncJob : AsyncJobPayload {
     data class SendMissingHolidayReservationsReminder(
         val guardian: PersonId,
         val holidayRange: FiniteDateRange,
+        /** Null only in jobs queued before the field existed; such jobs send no push */
+        val reservationDeadline: LocalDate? = null,
     ) : AsyncJob {
         override val user: AuthenticatedUser? = null
     }
@@ -310,6 +332,7 @@ sealed interface AsyncJob : AsyncJobPayload {
     data class SendOutdatedIncomeNotificationEmail(
         val guardianId: PersonId,
         val type: IncomeNotificationType,
+        val incomeExpirationDate: LocalDate? = null,
     ) : AsyncJob {
         override val user: AuthenticatedUser? = null
     }
@@ -354,12 +377,14 @@ sealed interface AsyncJob : AsyncJobPayload {
         override val user: AuthenticatedUser? = null
     }
 
+    /** [cancelledByCitizen] is false when staff cancelled the reservation */
     data class SendDiscussionSurveyReservationCancellationEmail(
         val recipientId: PersonId,
         val childId: ChildId,
         val language: Language,
         val calendarEventTime: CalendarEventTime,
         val eventTitle: String,
+        val cancelledByCitizen: Boolean = false,
     ) : AsyncJob {
         override val user: AuthenticatedUser? = null
     }
@@ -538,7 +563,9 @@ sealed interface AsyncJob : AsyncJobPayload {
                     DeleteChildImage::class,
                     DeleteDecisionPdf::class,
                     DeleteExpiredData::class,
+                    DeleteFeeDecisionPdf::class,
                     DeletePersonalDevicesIfNeeded::class,
+                    DeleteVoucherValueDecisionPdf::class,
                     DvvModificationsRefresh::class,
                     GarbageCollectPairing::class,
                     GenerateFinanceDecisions::class,
@@ -607,7 +634,7 @@ sealed interface AsyncJob : AsyncJobPayload {
                     SendPasskeyRemovedEmail::class,
                     SendPasswordChangedEmail::class,
                     SendPedagogicalDocumentNotificationEmail::class,
-                    SendPendingDecisionEmail::class,
+                    SendPendingDecisionNotification::class,
                     SendServiceApplicationDecidedEmail::class,
                     SendSpecialDietNullificationWarningEmail::class,
                     SendWeakCredentialsRemovedEmail::class,
@@ -629,7 +656,10 @@ sealed interface AsyncJob : AsyncJobPayload {
             AsyncJobRunner.Pool(
                 AsyncJobPool.Id(AsyncJob::class, "citizenPush"),
                 AsyncJobPool.Config(concurrency = 4),
-                setOf(SendCitizenMessagePushNotification::class),
+                setOf(
+                    SendCitizenMessagePushNotification::class,
+                    SendCitizenPushNotification::class,
+                ),
             )
         val suomiFi =
             AsyncJobRunner.Pool(
@@ -642,6 +672,12 @@ sealed interface AsyncJob : AsyncJobPayload {
                 AsyncJobPool.Id(AsyncJob::class, "varda"),
                 AsyncJobPool.Config(concurrency = 1),
                 setOf(VardaUpdateChild::class),
+            )
+        val dataRetention =
+            AsyncJobRunner.Pool(
+                AsyncJobPool.Id(AsyncJob::class, "dataRetention"),
+                AsyncJobPool.Config(concurrency = 1),
+                setOf(DeleteExpiredPersonData::class),
             )
         val archival =
             AsyncJobRunner.Pool(

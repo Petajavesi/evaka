@@ -4,6 +4,7 @@
 
 // oxlint-disable no-console
 
+import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -58,14 +59,19 @@ async function resolveIcons() {
   }
 }
 
+const tunnelHost = process.env.TUNNEL_URL
+  ? new URL(process.env.TUNNEL_URL).hostname
+  : undefined
+
 function serveIndexHtml(): Plugin {
   return {
     name: 'serve-index-html',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        // Skip api, source code and vite internal paths
+        // Skip api, source code, proxied paths and vite internal paths
         if (
           req.originalUrl?.startsWith('/api/') ||
+          req.originalUrl?.startsWith('/idp/') ||
           req.originalUrl?.startsWith('/src/') ||
           req.originalUrl?.startsWith('/node_modules/') ||
           req.originalUrl?.startsWith('/@')
@@ -111,6 +117,13 @@ function serveIndexHtml(): Plugin {
 
 const appCommit = JSON.stringify(process.env.APP_COMMIT || 'UNDEFINED')
 
+function offlinePageHash() {
+  const content = fs.readFileSync(
+    path.resolve(__dirname, 'public/offline.html')
+  )
+  return JSON.stringify(createHash('sha256').update(content).digest('hex'))
+}
+
 function serviceWorker(urlPath: string, sourcePath: string): Plugin {
   return {
     name: `build-service-worker-prod:${urlPath}`,
@@ -120,7 +133,12 @@ function serviceWorker(urlPath: string, sourcePath: string): Plugin {
           const code = await server.transformRequest(sourcePath)
           res.setHeader('Content-Type', 'text/javascript')
           // In dev defines are page globals, which a worker scope never sees
-          res.end((code?.code ?? '').replaceAll('__APP_COMMIT__', appCommit))
+          res.end(
+            (code?.code ?? '').replaceAll(
+              '__OFFLINE_PAGE_HASH__',
+              offlinePageHash()
+            )
+          )
         } catch (err) {
           next(err)
         }
@@ -137,7 +155,7 @@ function serviceWorker(urlPath: string, sourcePath: string): Plugin {
         publicDir: false,
         // This nested build does not inherit the main config
         define: {
-          __APP_COMMIT__: appCommit
+          __OFFLINE_PAGE_HASH__: offlinePageHash()
         },
         build: {
           outDir: path.join(outDir, dirName),
@@ -229,11 +247,23 @@ export default defineConfig(async (): Promise<UserConfig> => {
     },
     server: {
       port: parseInt(process.env.EVAKA_FRONTEND_PORT || '9099', 10),
+      // When TUNNEL_URL is set, the dev server is reached through an external
+      // HTTPS hostname, so it must accept that Host header and point the HMR
+      // client at the tunnel instead of localhost.
+      ...(tunnelHost
+        ? {
+            allowedHosts: [tunnelHost],
+            hmr: { protocol: 'wss', host: tunnelHost, clientPort: 443 }
+          }
+        : {}),
       warmup: {
         clientFiles: ['src/**/index.html']
       },
       proxy: {
-        '/api': `http://localhost:${process.env.EVAKA_APIGW_PORT || '3000'}`
+        '/api': `http://localhost:${process.env.EVAKA_APIGW_PORT || '3000'}`,
+        // Served under the same origin as the app so that the Suomi.fi SAML
+        // flow works through the tunnel (same-site cookies, reachable IdP).
+        '/idp': `http://localhost:${process.env.EVAKA_IDP_PORT || '9090'}`
       }
     },
     resolve: {

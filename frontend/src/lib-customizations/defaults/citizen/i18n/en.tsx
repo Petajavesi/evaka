@@ -260,6 +260,11 @@ const en: Translations = {
       ),
       usedLast: 'Used last'
     },
+    strongLogin: {
+      title: 'Strong authentication',
+      info: 'Viewing this content requires strong authentication. Authenticate in the Suomi.fi service to go directly to the content.',
+      goToHomepage: 'Go to homepage'
+    },
     applying: {
       title: 'First time here?',
       paragraph:
@@ -1916,6 +1921,11 @@ const en: Translations = {
     editInfo:
       'Your name and address are retrieved from the Population Information System. If they change, you will need to inform the Digital and Population Data Services Agency (DVV).',
     tasks: {
+      ADD_EMAIL_AND_PHONE: {
+        title: 'Add an email address and a phone number',
+        description:
+          'You can receive email notifications and be reached in urgent matters.'
+      },
       ADD_EMAIL: {
         title: 'Add an email address',
         description: 'You can receive email notifications.'

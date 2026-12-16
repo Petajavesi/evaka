@@ -258,6 +258,11 @@ export default {
       ),
       usedLast: 'Käytit viimeksi'
     },
+    strongLogin: {
+      title: 'Tunnistaudu vahvasti',
+      info: 'Tämän sisällön näkeminen vaatii vahvan tunnistautumisen. Tunnistaudu Suomi.fi-palvelussa, niin pääset suoraan sisältöön.',
+      goToHomepage: 'Siirry etusivulle'
+    },
     applying: {
       title: 'Ensimmäistä kertaa täällä?',
       paragraph:
@@ -2186,6 +2191,11 @@ export default {
     editInfo:
       'Nimesi ja osoitteesi haetaan väestötietojärjestelmästä, ja mikäli ne muuttuvat, sinun tulee tehdä ilmoitus Digi- ja väestötietovirastoon.',
     tasks: {
+      ADD_EMAIL_AND_PHONE: {
+        title: 'Lisää sähköpostiosoite ja puhelinnumero',
+        description:
+          'Voit vastaanottaa sähköposti-ilmoituksia, ja sinut tavoitetaan kiireellisissä asioissa.'
+      },
       ADD_EMAIL: {
         title: 'Lisää sähköpostiosoite',
         description: 'Voit vastaanottaa sähköposti-ilmoituksia.'

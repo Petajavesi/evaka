@@ -53,17 +53,17 @@ dependencies {
 
         // These constraints are needed for CVE fixes
         api("org.apache.httpcomponents.client5:httpclient5:5.6.4")
-        api("org.apache.httpcomponents.core5:httpcore5:5.4.3")
-        api("org.apache.httpcomponents.core5:httpcore5-h2:5.4.3")
+        api("org.apache.httpcomponents.core5:httpcore5:5.4.4")
+        api("org.apache.httpcomponents.core5:httpcore5-h2:5.4.4")
         api("org.apache.logging.log4j:log4j-api:2.26.1")
         api("org.apache.neethi:neethi:3.2.4")
         api("org.apache.tomcat.embed:tomcat-embed-core:11.0.26")
         api("org.apache.tomcat.embed:tomcat-embed-websocket:11.0.26")
-        api("com.fasterxml.jackson.core:jackson-databind:2.22.2")
+        api("com.fasterxml.jackson.core:jackson-databind:2.22.3")
         api("org.postgresql:postgresql:42.7.13")
     }
 
-    api(platform("tools.jackson:jackson-bom:3.2.2"))
+    api(platform("tools.jackson:jackson-bom:3.2.3"))
     api(platform("com.squareup.okhttp3:okhttp-bom:5.5.0"))
     api(platform("io.opentelemetry:opentelemetry-bom:1.66.0"))
     api(platform("io.netty:netty-bom:4.2.18.Final"))
@@ -72,5 +72,5 @@ dependencies {
     api(platform(libs.kotlin.bom))
     api(platform("org.junit:junit-bom:6.1.3"))
     api(platform(libs.spring.boot.dependencies))
-    api(platform("software.amazon.awssdk:bom:2.54.18"))
+    api(platform("software.amazon.awssdk:bom:2.55.3"))
 }

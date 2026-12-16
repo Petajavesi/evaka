@@ -22,6 +22,7 @@ import evaka.core.invoicing.controller.VoucherValueDecisionController
 import evaka.core.invoicing.controller.VoucherValueDecisionDistinctiveParams
 import evaka.core.invoicing.data.PagedVoucherValueDecisionSummaries
 import evaka.core.invoicing.data.approveValueDecisionDraftsForSending
+import evaka.core.invoicing.data.getVoucherValueDecision
 import evaka.core.invoicing.domain.FinanceDecisionType
 import evaka.core.invoicing.domain.VoucherValueDecision
 import evaka.core.invoicing.domain.VoucherValueDecisionStatus
@@ -44,6 +45,7 @@ import evaka.core.shared.async.AsyncJob
 import evaka.core.shared.async.AsyncJobRunner
 import evaka.core.shared.auth.AuthenticatedUser
 import evaka.core.shared.auth.UserRole
+import evaka.core.shared.data.DateSet
 import evaka.core.shared.db.Database
 import evaka.core.shared.dev.DevCareArea
 import evaka.core.shared.dev.DevDaycare
@@ -51,12 +53,18 @@ import evaka.core.shared.dev.DevEmployee
 import evaka.core.shared.dev.DevParentship
 import evaka.core.shared.dev.DevPerson
 import evaka.core.shared.dev.DevPersonType
+import evaka.core.shared.dev.DevPreschoolTerm
 import evaka.core.shared.dev.insert
 import evaka.core.shared.dev.insertTestPartnership
 import evaka.core.shared.domain.BadRequest
+import evaka.core.shared.domain.FiniteDateRange
 import evaka.core.shared.domain.Forbidden
 import evaka.core.shared.domain.HelsinkiDateTime
 import evaka.core.shared.domain.MockEvakaClock
+import evaka.core.webpush.CitizenPushNotification
+import evaka.core.webpush.getPlannedCitizenPushNotifications
+import evaka.core.webpush.insertTestCitizenPushSubscription
+import evaka.core.webpush.mockWebPushEndpoint
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.test.assertEquals
@@ -348,6 +356,48 @@ class VoucherValueDecisionIntegrationTest : FullApplicationTest(resetDbBeforeEac
     }
 
     @Test
+    fun `head of family gets a push notification about a sent voucher value decision`() {
+        val headOfFamily =
+            DevPerson(
+                ssn = "291090-9986",
+                email = "optin@test.com",
+                forceManualFeeDecisions = false,
+                streetAddress = "Toistie 33",
+                postalCode = "02230",
+                postOffice = "Espoo",
+            )
+        db.transaction {
+            it.insert(headOfFamily, DevPersonType.RAW_ROW)
+            it.insert(
+                DevParentship(
+                    childId = child2.id,
+                    headOfChildId = headOfFamily.id,
+                    startDate = child2.dateOfBirth,
+                    endDate = child2.dateOfBirth.plusYears(18).minusDays(1),
+                )
+            )
+            it.insertTestPartnership(adult1 = headOfFamily.id, adult2 = adult7.id)
+            it.insertTestCitizenPushSubscription(headOfFamily.id, mockWebPushEndpoint(httpPort))
+        }
+        createPlacement(startDate, endDate, childId = child2.id)
+        val decisionId = sendAllValueDecisions().first()
+
+        asyncJobRunner.runPendingJobsSync(clock)
+
+        val decision = db.read { it.getVoucherValueDecision(decisionId)!! }
+        assertEquals(
+            listOf(
+                CitizenPushNotification.VoucherValueDecision(
+                    decisionId = decisionId,
+                    childName = "${child2.firstName} ${child2.lastName}",
+                    unitName = voucherDaycare.name,
+                )
+            ),
+            db.read { it.getPlannedCitizenPushNotifications() },
+        )
+    }
+
+    @Test
     fun `Email notification is sent to hof when decision in WAITING_FOR_SENDING is set to SENT`() {
         val optInAdult =
             DevPerson(
@@ -567,6 +617,18 @@ class VoucherValueDecisionIntegrationTest : FullApplicationTest(resetDbBeforeEac
         }
 
         val newStartDate = now.toLocalDate().minusDays(1)
+        val preschoolTerm = FiniteDateRange(newStartDate, endDate)
+        db.transaction { tx ->
+            tx.insert(
+                DevPreschoolTerm(
+                    finnishPreschool = preschoolTerm,
+                    swedishPreschool = preschoolTerm,
+                    extendedTerm = preschoolTerm,
+                    applicationPeriod = preschoolTerm,
+                    termBreaks = DateSet.empty(),
+                )
+            )
+        }
         createPlacement(newStartDate, endDate, type = PlacementType.PRESCHOOL)
         sendAllValueDecisions()
 
