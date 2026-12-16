@@ -47,14 +47,9 @@ const fi: DeepPartial<Translations> = {
   },
   loginPage: {
     title: 'Petäjäveden kunnan varhaiskasvatus',
+    helpUrl: 'https://www.petajavesi.fi/lapset-ja-nuoret/varhaiskasvatus/evaka',
     applying: {
-      title: 'Kuntalaisen kirjautuminen',
-      infoBullets: [
-        'hakea lapsellesi varhaiskasvatus- tai esiopetuspaikkaa tai tarkastella aiemmin tekemääsi hakemusta',
-        'tarkastella lapsesi varhaiskasvatukseen tai esiopetukseen liittyviä kuvia ja muita dokumentteja',
-        'ilmoittaa omat tai lapsesi tulotiedot',
-        'hyväksyä tai hylätä päätöksen, jos olet hakemuksen tekijä'
-      ]
+      title: 'Kuntalaisen kirjautuminen'
     },
     login: {
       infoBoxText: (
@@ -522,35 +517,6 @@ const fi: DeepPartial<Translations> = {
             </a>
             .
           </span>
-        )
-      },
-      fee: {
-        info: {
-          DAYCARE: (
-            <P>
-              Kunnallisen varhaiskasvatuksen asiakasmaksut määräytyvät
-              prosenttiosuutena perheen bruttotuloista. Maksut vaihtelevat
-              perheen koon ja tulojen sekä varhaiskasvatusajan mukaan
-              maksuttomasta varhaiskasvatuksesta enintään 311 euron
-              kuukausimaksuun lasta kohden. Perhe toimittaa tuloselvityksen
-              bruttotuloistaan tuloselvityslomakkeella, viimeistään kahden
-              viikon kuluessa siitä, kun lapsi on aloittanut
-              varhaiskasvatuksessa.
-            </P>
-          )
-        },
-        links: (
-          <P>
-            Lisätietoa varhaiskasvatuksen maksuista löydät täältä:
-            <br />
-            <a
-              href="https://www.petajavesi.fi/lapset-ja-nuoret/varhaiskasvatus/asiakasmaksut"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Maksut varhaiskasvatuksessa
-            </a>
-          </P>
         )
       }
     },

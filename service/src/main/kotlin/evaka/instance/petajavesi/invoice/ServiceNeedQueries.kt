@@ -20,8 +20,8 @@ fun Database.Read.getServiceNeedNamesByInvoiceRow(
 ): Map<InvoiceRowId, String> {
     if (rowIds.isEmpty()) return emptyMap()
     return createQuery {
-            sql(
-                """
+        sql(
+            """
 SELECT DISTINCT ON (row.id) row.id, service_need_option.name_fi
 FROM invoice_row row
 JOIN fee_decision_child ON fee_decision_child.child_id = row.child
@@ -32,7 +32,7 @@ JOIN service_need_option ON fee_decision_child.service_need_option_id = service_
 WHERE row.id = ANY(${bind(rowIds.toList())})
 ORDER BY row.id, lower(fee_decision.valid_during) DESC, fee_decision.id
 """
-            )
-        }
+        )
+    }
         .toMap { columnPair<InvoiceRowId, String>("id", "name_fi") }
 }

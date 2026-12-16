@@ -20,6 +20,9 @@ const MultiLineCheckboxLabel = styled(FixedSpaceColumn).attrs({
 `
 
 const en: DeepPartial<Translations> = {
+  loginPage: {
+    helpUrl: 'https://www.petajavesi.fi/lapset-ja-nuoret/varhaiskasvatus/evaka'
+  },
   applications: {
     editor: {
       heading: {

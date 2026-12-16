@@ -31,6 +31,10 @@ const customizations: CitizenCustomizations = {
   translations: {
     fi: fiCustomizations,
     sv: {
+      loginPage: {
+        helpUrl:
+          'https://www.petajavesi.fi/lapset-ja-nuoret/varhaiskasvatus/evaka'
+      },
       applications: {
         editor: {
           heading: {
@@ -66,7 +70,7 @@ const customizations: CitizenCustomizations = {
                   <P>
                     Servicesedel daghem kan ta ut en extra avgift.{' '}
                     <a
-                      href="https://www.espoo.fi/sv/fostran-och-utbildning/smabarnspedagogik/ansokan-till-privat-smabarnspedagogik"
+                      href="https://www.petajavesi.fi/lapset-ja-nuoret/varhaiskasvatus/evaka"
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -77,7 +81,7 @@ const customizations: CitizenCustomizations = {
                   </P>
                   <P>
                     <a
-                      href="https://www.espoo.fi/sv/fostran-och-utbildning/smabarnspedagogik/klientavgifterna-smabarnspedagogik"
+                      href="https://www.petajavesi.fi/lapset-ja-nuoret/varhaiskasvatus/evaka"
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -88,7 +92,7 @@ const customizations: CitizenCustomizations = {
                   </P>
                   <P>
                     <a
-                      href="https://www.espoo.fi/sv/fostran-och-utbildning/smabarnspedagogik/avgifter-i-servicesedeldaghem"
+                      href="https://www.petajavesi.fi/lapset-ja-nuoret/varhaiskasvatus/evaka"
                       target="_blank"
                       rel="noreferrer"
                     >

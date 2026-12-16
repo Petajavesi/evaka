@@ -81,7 +81,7 @@ class PetajavesiInvoiceIntegrationClientTest {
     fun `sftp receives the same bytes as s3 and an s3 failure does not change them`() {
         val sent = argumentCaptor<InputStream>()
         val sftp = mock<SftpClient>()
-        client(workingS3(), sftp).send(now, PetajavesiInvoiceFixtures.sendable)
+        val _ = client(workingS3(), sftp).send(now, PetajavesiInvoiceFixtures.sendable)
         verify(sftp).put(sent.capture(), eq("in/$expectedFile"))
         assertTrue(sent.firstValue.readAllBytes().contentEquals(generated()))
 
