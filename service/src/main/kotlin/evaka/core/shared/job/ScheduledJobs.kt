@@ -8,8 +8,10 @@ import evaka.core.Audit
 import evaka.core.AuditContext
 import evaka.core.AuditId
 import evaka.core.ChildDocumentArchivalEnv
+import evaka.core.DataRetentionEnv
 import evaka.core.EvakaEnv
 import evaka.core.ScheduledJobsEnv
+import evaka.core.VtjSyncEnv
 import evaka.core.application.PendingDecisionNotificationService
 import evaka.core.application.cancelOutdatedSentTransferApplications
 import evaka.core.application.removeOldDrafts
@@ -22,6 +24,7 @@ import evaka.core.calendarevent.CalendarEventNotificationService
 import evaka.core.caseprocess.migrateProcessMetadata
 import evaka.core.dailyservicetimes.deleteOldDailyServiceTimeNotifications
 import evaka.core.dataremoval.DataRemovalService
+import evaka.core.dataremoval.planDataRetentionRuns
 import evaka.core.daycare.controllers.removeDaycareAclForRole
 import evaka.core.document.archival.planChildDocumentArchival
 import evaka.core.document.childdocument.ChildDocumentService
@@ -40,6 +43,7 @@ import evaka.core.pis.cleanUpInactivePeople
 import evaka.core.pis.deactivateInactiveEmployees
 import evaka.core.pis.deleteExpiredEmailVerifications
 import evaka.core.pis.deleteNeverLoggedInSsnEmployees
+import evaka.core.pis.service.VtjSyncService
 import evaka.core.reports.freezeVoucherValueReportRows
 import evaka.core.reservations.MissingHolidayReservationsReminders
 import evaka.core.reservations.MissingReservationsReminders
@@ -81,6 +85,10 @@ enum class ScheduledJob(
     ),
     DvvUpdate(
         ScheduledJobs::dvvUpdate,
+        ScheduledJobSettings(enabled = false, schedule = JobSchedule.nightly()),
+    ),
+    SyncMissingVtjRelations(
+        ScheduledJobs::syncMissingVtjRelations,
         ScheduledJobSettings(enabled = false, schedule = JobSchedule.nightly()),
     ),
     EndAssistanceFactorsWhichBelongToPastPlacements(
@@ -322,6 +330,10 @@ enum class ScheduledJob(
         ScheduledJobs::planDataRemoval,
         ScheduledJobSettings(enabled = false, schedule = JobSchedule.nightly()),
     ),
+    PlanDataRetention(
+        ScheduledJobs::planDataRetention,
+        ScheduledJobSettings(enabled = true, schedule = JobSchedule.daily(LocalTime.of(2, 0))),
+    ),
     DeleteExpiredEmailVerifications(
         ScheduledJobs::deleteExpiredEmailVerifications,
         ScheduledJobSettings(enabled = true, schedule = JobSchedule.nightly()),
@@ -361,6 +373,9 @@ class ScheduledJobs(
     private val tracer: Tracer,
     private val childDocumentArchivalEnv: ChildDocumentArchivalEnv,
     private val dataRemovalService: DataRemovalService,
+    private val vtjSyncService: VtjSyncService,
+    private val vtjSyncEnv: VtjSyncEnv,
+    private val dataRetentionEnv: DataRetentionEnv,
     env: ScheduledJobsEnv<ScheduledJob>,
 ) : JobSchedule {
     override val jobs: List<ScheduledJobDefinition> =
@@ -458,6 +473,10 @@ WHERE id IN (SELECT id FROM attendances_to_end)
 
     fun dvvUpdate(db: Database.Connection, clock: EvakaClock) {
         dvvModificationsBatchRefreshService.scheduleBatch(db, clock)
+    }
+
+    fun syncMissingVtjRelations(db: Database.Connection, clock: EvakaClock) {
+        vtjSyncService.planMissingSyncs(db, clock, vtjSyncEnv.limit)
     }
 
     fun koskiUpdate(db: Database.Connection, clock: EvakaClock) {
@@ -759,4 +778,13 @@ WHERE id IN (SELECT id FROM attendances_to_end)
 
     fun planDataRemoval(db: Database.Connection, clock: EvakaClock) =
         dataRemovalService.planDataRemoval(db, clock)
+
+    fun planDataRetention(db: Database.Connection, clock: EvakaClock) =
+        planDataRetentionRuns(
+            db,
+            clock,
+            asyncJobRunner,
+            personCount = dataRetentionEnv.personsPerNight,
+            maxDuration = dataRetentionEnv.maxDurationPerNight,
+        )
 }

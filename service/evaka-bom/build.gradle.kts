@@ -19,7 +19,7 @@ dependencies {
         api("com.yubico:webauthn-server-core:2.10.1")
         api("com.zaxxer:HikariCP:7.1.0")
         api("io.github.oshai:kotlin-logging-jvm:8.0.4")
-        api("io.kotest:kotest-property:6.2.5")
+        api("io.kotest:kotest-property:6.2.6")
         api("jakarta.annotation:jakarta.annotation-api:3.0.0")
         api("jakarta.jws:jakarta.jws-api:3.0.0")
         api("jakarta.xml.ws:jakarta.xml.ws-api:4.0.3")
@@ -58,10 +58,10 @@ dependencies {
         api("org.apache.logging.log4j:log4j-api:2.26.1")
         api("org.apache.tomcat.embed:tomcat-embed-core:11.0.27")
         api("org.apache.tomcat.embed:tomcat-embed-websocket:11.0.27")
-        api("com.fasterxml.jackson.core:jackson-databind:2.22.3")
+        api("com.fasterxml.jackson.core:jackson-databind:2.22.4")
     }
 
-    api(platform("tools.jackson:jackson-bom:3.2.3"))
+    api(platform("tools.jackson:jackson-bom:3.2.4"))
     api(platform("com.squareup.okhttp3:okhttp-bom:5.5.0"))
     api(platform("io.opentelemetry:opentelemetry-bom:1.67.0"))
     api(platform("io.netty:netty-bom:4.2.19.Final"))
@@ -70,5 +70,5 @@ dependencies {
     api(platform(libs.kotlin.bom))
     api(platform("org.junit:junit-bom:6.1.3"))
     api(platform(libs.spring.boot.dependencies))
-    api(platform("software.amazon.awssdk:bom:2.55.15"))
+    api(platform("software.amazon.awssdk:bom:2.57.1"))
 }

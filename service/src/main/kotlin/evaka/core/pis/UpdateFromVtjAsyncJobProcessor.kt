@@ -6,7 +6,8 @@ package evaka.core.pis
 
 import evaka.core.identity.Ssn
 import evaka.core.pis.service.FridgeFamilyService
-import evaka.core.pis.service.PersonService
+import evaka.core.pis.service.VtjSyncService
+import evaka.core.shared.PersonId
 import evaka.core.shared.async.AsyncJob
 import evaka.core.shared.async.AsyncJobRunner
 import evaka.core.shared.async.PermanentAsyncJobFailure
@@ -21,35 +22,45 @@ private val logger = KotlinLogging.logger {}
 @Component
 class UpdateFromVtjAsyncJobProcessor(
     asyncJobRunner: AsyncJobRunner<AsyncJob>,
-    private val personService: PersonService,
+    private val vtjSyncService: VtjSyncService,
     private val fridgeFamilyService: FridgeFamilyService,
 ) {
     init {
         asyncJobRunner.registerHandler { db, clock, msg: AsyncJob.UpdateFromVtj ->
             updateFromVtj(db, clock, msg)
         }
+        asyncJobRunner.registerHandler { db, clock, msg: AsyncJob.SyncMissingVtjRelationsOfPerson ->
+            refreshPersonAndFamilies(db, clock, msg.personId)
+        }
     }
 
     fun updateFromVtj(
         db: Database.Connection,
-        evakaClock: EvakaClock,
+        clock: EvakaClock,
         msg: AsyncJob.UpdateFromVtj,
     ) {
         val ssn =
             Ssn.parse(msg.ssn)
                 ?: throw PermanentAsyncJobFailure("Invalid SSN in UpdateFromVtj payload")
-        db.transaction { tx ->
-                personService.getOrCreatePerson(
-                    tx,
-                    AuthenticatedUser.SystemInternalUser,
-                    evakaClock.now(),
-                    ssn,
-                    audit = null,
-                )
-            }
-            ?.let {
-                logger.info { "Refreshing all VTJ information for person ${it.id}" }
-                fridgeFamilyService.doVTJRefresh(db, evakaClock, it.id)
-            }
+        val person = db.read { it.getPersonBySSN(ssn.value) }
+        if (person == null) {
+            logger.info { "Person of an UpdateFromVtj job is not in eVaka, nothing to refresh" }
+            return
+        }
+        refreshPersonAndFamilies(db, clock, person.id)
+    }
+
+    private fun refreshPersonAndFamilies(
+        db: Database.Connection,
+        clock: EvakaClock,
+        personId: PersonId,
+    ) {
+        vtjSyncService.refreshPerson(
+            db,
+            AuthenticatedUser.SystemInternalUser.evakaUserId,
+            clock,
+            personId,
+        )
+        fridgeFamilyService.addChildrenToFridgeFamilies(db, clock, personId)
     }
 }

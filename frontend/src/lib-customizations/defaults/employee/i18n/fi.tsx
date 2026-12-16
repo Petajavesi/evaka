@@ -911,26 +911,6 @@ export const fi = {
         }
       }
     },
-    assistanceNeed: {
-      title: 'Tuen tarve',
-      fields: {
-        dateRange: 'Tuen tarve ajalle',
-        capacityFactor: 'Lapsen tuen kerroin',
-        capacityFactorInfo:
-          'Kapasiteetti määräytyy yleensä lapsen iän ja palveluntarpeen mukaan. Mikäli lapsella on sellainen tuki, joka käyttää kapasiteettia enemmän, lisää tuen kerroin tähän kohtaan. Esim. erityisryhmässä tukea tarvitsevan lapsen kerroin on 2,33' as ReactNode,
-        bases: 'Perusteet'
-      },
-      create: 'Luo uusi tuen tarpeen ajanjakso',
-      removeConfirmation: 'Haluatko poistaa tuen tarpeen?',
-      errors: {
-        invalidCoefficient: 'Virheellinen kerroin.',
-        conflict: 'Tuen tarve menee päällekkäin toisen tuen tarpeen kanssa.',
-        hardConflict:
-          'Tuen tarve menee päällekkäin toisen tuen tarpeen alkupäivämäärän kanssa.',
-        autoCutWarning:
-          'Aiemmat päällekkäiset tuentarpeet katkaistaan automaattisesti.'
-      }
-    },
     assistanceAction: {
       title: 'Tukitoimet ja toimenpiteet',
       modified: 'Muokattu viimeksi',
@@ -1050,6 +1030,10 @@ export const fi = {
         archiveDisabledNotExternallyArchived:
           'Asiakirjaa ei ole määritetty siirrettäväksi ulkoiseen arkistoon',
         archiveDisabledNotCompleted: 'Asiakirja ei ole valmis-tilassa',
+        templateValidityEnded:
+          'Asiakirjapohjan voimassaolo on päättynyt, joten asiakirjaa ei voi enää muokata, julkaista eikä siirtää toiseen tilaan.',
+        templateValidityEndedDecisionProposal:
+          'Asiakirjapohjan voimassaolo on päättynyt, joten päätösesityksestä ei voi enää tehdä päätöstä.',
         goToNextStatus: {
           DRAFT: 'Julkaise luonnos-tilassa',
           PREPARED: 'Julkaise laadittu-tilassa',
@@ -4755,6 +4739,9 @@ export const fi = {
       financeFolders: 'Taloushallinnon kansiot',
       ownMessages: 'Omat viestit',
       groupsMessages: 'Ryhmien viestit',
+      showClosedGroups: 'Näytä vanhat ryhmät',
+      hideClosedGroups: 'Piilota vanhat ryhmät',
+      closedGroupName: (name: string) => `${name} (vanha)`,
       noAccountAccess:
         'Viestejä ei voi näyttää, koska sinua ei ole luvitettu ryhmään. Pyydä lupa esimieheltäsi.'
     },

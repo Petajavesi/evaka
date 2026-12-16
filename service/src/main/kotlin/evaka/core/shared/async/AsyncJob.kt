@@ -278,6 +278,7 @@ sealed interface AsyncJob : AsyncJobPayload {
         val personId: PersonId,
         val dryRun: Boolean,
         val optimized: Boolean? = true,
+        val skipIfStartedAfter: HelsinkiDateTime? = null,
     ) : AsyncJob {
         override val user: AuthenticatedUser? = null
     }
@@ -291,6 +292,11 @@ sealed interface AsyncJob : AsyncJobPayload {
     }
 
     data class UpdateFromVtj(val ssn: String) : AsyncJob {
+        override val user: AuthenticatedUser? = null
+    }
+
+    /** Unlike [UpdateFromVtj], this does not add children to fridge families. */
+    data class SyncMissingVtjRelationsOfPerson(val personId: PersonId) : AsyncJob {
         override val user: AuthenticatedUser? = null
     }
 
@@ -597,6 +603,7 @@ sealed interface AsyncJob : AsyncJobPayload {
                     SyncNekkuCustomers::class,
                     SyncNekkuProducts::class,
                     SyncNekkuSpecialDiets::class,
+                    SyncMissingVtjRelationsOfPerson::class,
                     CleanNekkuOrdersReport::class,
                     UpdateFromVtj::class,
                     UploadToKoski::class,
