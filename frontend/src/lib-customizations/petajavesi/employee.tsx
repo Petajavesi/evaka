@@ -20,7 +20,7 @@ const customizations: EmployeeCustomizations = {
       common: {
         retroactiveConfirmation: {
           checkboxLabel:
-            'Ymmärrän, olen asiasta yhteydessä laskutustiimiin sari.salonen@petajavesi.fi *'
+            'Ymmärrän, olen asiasta yhteydessä laskentasihteeriin sari.salonen@petajavesi.fi *'
         }
       },
       childInformation: {
@@ -58,17 +58,6 @@ const customizations: EmployeeCustomizations = {
     alt: 'Petajavesi Logo'
   },
   featureFlags,
-  placementTypes: [
-    'PRESCHOOL',
-    'PRESCHOOL_DAYCARE',
-    'DAYCARE',
-    'DAYCARE_PART_TIME',
-    'PREPARATORY',
-    'PREPARATORY_DAYCARE',
-    'CLUB',
-    'TEMPORARY_DAYCARE',
-    'TEMPORARY_DAYCARE_PART_DAY'
-  ],
   additionalPlacementTypesForDocumentTemplates: [
     'DAYCARE_FIVE_YEAR_OLDS',
     'DAYCARE_PART_TIME_FIVE_YEAR_OLDS'

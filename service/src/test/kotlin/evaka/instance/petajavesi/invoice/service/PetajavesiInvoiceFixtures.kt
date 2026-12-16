@@ -196,7 +196,7 @@ object PetajavesiInvoiceFixtures {
                     3000,
                     "Petäjäveden kirkonkylän vuorohoitopäiväkoti Aamurusko",
                     "Tilapäinen varhaiskasvatus, osapäiväinen",
-                )
+                ),
             ),
         )
 
@@ -214,7 +214,7 @@ object PetajavesiInvoiceFixtures {
                     29500,
                     "Pikku-Ponnen päiväkoti",
                     "Kokopäiväinen vähintään 35 h",
-                )
+                ),
             ),
         )
 

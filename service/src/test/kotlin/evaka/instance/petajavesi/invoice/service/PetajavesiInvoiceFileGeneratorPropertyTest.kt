@@ -123,7 +123,7 @@ class PetajavesiInvoiceFileGeneratorPropertyTest {
         )
 
     private fun Random.serviceNeedNames(
-        invoices: List<InvoiceDetailed>
+        invoices: List<InvoiceDetailed>,
     ): Map<InvoiceRowId, String> =
         invoices.flatMap { it.rows }.filter { nextBoolean() }.associate { it.id to text(40) }
 
@@ -188,8 +188,8 @@ class PetajavesiInvoiceFileGeneratorPropertyTest {
             assertTrue(formatted!!.matches(Regex("\\d{8}")))
             assertNull(
                 PetajavesiInvoiceFileGenerator.formatDate(
-                    random.text(12).replace(Regex("\\d{4}-\\d{2}-\\d{2}"), "x")
-                )
+                    random.text(12).replace(Regex("\\d{4}-\\d{2}-\\d{2}"), "x"),
+                ),
             )
             assertNull(PetajavesiInvoiceFileGenerator.formatDate("15.3.2026"))
             assertNull(PetajavesiInvoiceFileGenerator.formatDate(date.toString() + " "))

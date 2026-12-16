@@ -70,7 +70,7 @@ class PetajavesiInvoiceIntegrationClientTest {
                 .contentStreamProvider()
                 .newStream()
                 .readAllBytes()
-                .contentEquals(generated())
+                .contentEquals(generated()),
         )
         verify(sftp, times(1)).put(any<InputStream>(), eq("in/$expectedFile"))
     }

@@ -18,6 +18,7 @@ import type {
 } from 'lib-common/generated/api-types/invoicing'
 import type { InvoiceId } from 'lib-common/generated/api-types/shared'
 import { formatCents } from 'lib-common/money'
+import { Queries } from 'lib-common/query'
 import { colors } from 'lib-common/themes/evaka-theme'
 import type { UUID } from 'lib-common/types'
 import { uri } from 'lib-common/uri'

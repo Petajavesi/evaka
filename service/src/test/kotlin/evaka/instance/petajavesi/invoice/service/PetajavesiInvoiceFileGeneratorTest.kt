@@ -43,7 +43,7 @@ class PetajavesiInvoiceFileGeneratorTest {
             val actualLine = actual.toString(cp1252).lines().getOrNull(line - 1)
             throw AssertionError(
                 "Laskutiedosto eroaa odotuksesta: tavu $firstDiff (rivi $line, sarake ${column + 1}), " +
-                    "koot ${actual.size}/${expected.size}\nodotettu: $expectedLine\nsaatu:    $actualLine"
+                    "koot ${actual.size}/${expected.size}\nodotettu: $expectedLine\nsaatu:    $actualLine",
             )
         }
     }

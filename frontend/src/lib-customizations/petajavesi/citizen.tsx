@@ -568,13 +568,19 @@ const customizations: CitizenCustomizations = {
           estimate: 'Uppskattning av mina bruttolön (före skatt)'
         }
       },
-      decisions: {
-        assistanceDecisions: {
-          decision: {
-            motivationForDecision:
-              'Motivering för barnets stödbehov och arrangemang för stöd under lovtider',
-            unitMayChange: ''
-          }
+      personalDetails: {
+        familySizeSection: {
+          description: (
+            <P $noMargin>
+              Antalet vuxna och barn som bor i samma hushåll påverkar
+              klientavgifterna. Om uppgifterna om familjen har ändrats, kontakta
+              enheten för klientavgifter, e-post{' '}
+              <a href="mailto:sari.salonen@petajavesi.fi">
+                sari.salonen@petajavesi.fi
+              </a>
+              .
+            </P>
+          )
         }
       }
     },

@@ -9,7 +9,7 @@
 import styled from 'styled-components'
 
 import { FixedSpaceColumn } from 'lib-components/layout/flex-helpers'
-import { H3, P } from 'lib-components/typography'
+import { P } from 'lib-components/typography'
 import type { Translations } from 'lib-customizations/citizen'
 import type { DeepPartial } from 'lib-customizations/types'
 
@@ -579,211 +579,19 @@ const en: DeepPartial<Translations> = {
       estimate: 'Estimate of my gross salary (before taxes)'
     }
   },
-  decisions: {
-    assistancePreschoolDecisions: {
-      appealInstructions: (
-        <>
-          <P>
-            Tähän päätökseen tyytymätön voi tehdä kirjallisen
-            oikaisuvaatimuksen. Päätökseen ei saa hakea muutosta valittamalla
-            tuomioistuimeen.
-          </P>
-
-          <H3>Oikaisuvaatimusoikeus</H3>
-          <P>
-            Oikaisuvaatimuksen saa tehdä se, johon päätös on kohdistettu tai
-            jonka oikeuteen, velvollisuuteen tai etuun päätös välittömästi
-            vaikuttaa (asianosainen).
-          </P>
-
-          <H3>Oikaisuvaatimusaika</H3>
-          <P>
-            Oikaisuvaatimus on tehtävä 14 päivän kuluessa päätöksen
-            tiedoksisaannista.
-          </P>
-          <P>
-            Oikaisuvaatimus on toimitettava Länsi- ja Sisä-Suomen
-            aluehallintovirastolle viimeistään määräajan viimeisenä päivänä
-            ennen Länsi- ja Sisä-Suomen aluehallintoviraston aukioloajan
-            päättymistä.
-          </P>
-          <P>
-            Asianosaisen katsotaan saaneen päätöksestä tiedon, jollei muuta
-            näytetä, seitsemän päivän kuluttua kirjeen lähettämisestä tai
-            saantitodistukseen tai tiedoksiantotodistukseen merkittynä päivänä.
-          </P>
-          <P>
-            Käytettäessä tavallista sähköistä tiedoksiantoa asianosaisen
-            katsotaan saaneen päätöksestä tiedon, jollei muuta näytetä,
-            kolmantena päivänä viestin lähettämisestä.
-          </P>
-          <P>
-            Tiedoksisaantipäivää ei lueta oikaisuvaatimusaikaan. Jos
-            oikaisuvaatimusajan viimeinen päivä on pyhäpäivä, itsenäisyyspäivä,
-            vapunpäivä, joulu- tai juhannusaatto tai arkilauantai, saa
-            oikaisuvaatimuksen tehdä ensimmäisenä arkipäivänä sen jälkeen.
-          </P>
-
-          <H3>Oikaisuviranomainen</H3>
-          <P>
-            Viranomainen, jolle oikaisuvaatimus tehdään, on Länsi- ja
-            Sisä-Suomen aluehallintovirasto
-          </P>
-          <P>
-            Postiosoite: PL 5, 13035 AVI
-            <br />
-            Jyväskylä toimipaikan käyntiosoite: Vapaudenkatu 58, 40100 Jyväskylä
-            <br />
-            Sähköpostiosoite: kirjaamo.lansi@avi.fi
-            <br />
-            Puhelinvaihde: 0295 016 000
-            <br />
-            Virastoaika: ma-pe 8.00–16.15
-          </P>
-          <H3>Oikaisuvaatimuksen muoto ja sisältö</H3>
-          <P>
-            Oikaisuvaatimus on tehtävä kirjallisesti. Myös sähköinen asiakirja
-            täyttää vaatimuksen kirjallisesta muodosta.
-          </P>
-          <P $noMargin>Oikaisuvaatimuksessa on ilmoitettava</P>
-          <ul>
-            <li>päätös, johon vaaditaan oikaisua,</li>
-            <li>millaista oikaisua päätökseen vaaditaan,</li>
-            <li>millä perusteilla oikaisua vaaditaan</li>
-          </ul>
-          <P>
-            Oikaisuvaatimuksessa on lisäksi ilmoitettava tekijän nimi,
-            kotikunta, postiosoite, puhelinnumero ja muut asian hoitamiseksi
-            tarvittavat yhteystiedot.
-          </P>
-          <P>
-            Jos oikaisuvaatimuspäätös voidaan antaa tiedoksi sähköisenä
-            viestinä, yhteystietona pyydetään ilmoittamaan myös
-            sähköpostiosoite.
-          </P>
-          <P>
-            Jos oikaisuvaatimuksen tekijän puhevaltaa käyttää hänen laillinen
-            edustajansa tai asiamiehensä tai jos oikaisuvaatimuksen laatijana on
-            joku muu henkilö, oikaisuvaatimuksessa on ilmoitettava myös tämän
-            nimi ja kotikunta.
-          </P>
-          <P $noMargin>Oikaisuvaatimukseen on liitettävä</P>
-          <ul>
-            <li>
-              päätös, johon haetaan oikaisua, alkuperäisenä tai jäljennöksenä
-            </li>
-            <li>
-              todistus siitä, minä päivänä päätös on annettu tiedoksi, tai muu
-              selvitys oikaisuvaatimusajan alkamisen ajankohdasta
-            </li>
-            <li>
-              asiakirjat, joihin oikaisuvaatimuksen tekijä vetoaa
-              oikaisuvaatimuksensa tueksi, jollei niitä ole jo aikaisemmin
-              toimitettu viranomaiselle.
-            </li>
-          </ul>
-        </>
+  personalDetails: {
+    familySizeSection: {
+      description: (
+        <P $noMargin>
+          The number of adults and children living in the same household affects
+          the client fees. If your family details have changed, please contact
+          the client fee unit, email{' '}
+          <a href="mailto:sari.salonen@petajavesi.fi">
+            sari.salonen@petajavesi.fi
+          </a>
+          .
+        </P>
       )
-    },
-    assistanceDecisions: {
-      decision: {
-        appealInstructions: (
-          <>
-            <H3>Oikaisuvaatimusoikeus</H3>
-            <P>
-              Oikaisuvaatimuksen saa tehdä se, johon päätös on kohdistettu tai
-              jonka oikeuteen, velvollisuuteen tai etuun päätös välittömästi
-              vaikuttaa (asianosainen).
-            </P>
-            <H3>Oikaisuvaatimusaika</H3>
-            <P>
-              Oikaisuvaatimus on tehtävä 30 päivän kuluessa päätöksen
-              tiedoksisaannista.
-            </P>
-            <H3>Tiedoksisaanti</H3>
-            <P>
-              Asianosaisen katsotaan saaneen päätöksestä tiedon, jollei muuta
-              näytetä, seitsemän päivän kuluttua kirjeen lähettämisestä tai
-              saantitodistukseen tai tiedoksiantotodistukseen merkittynä
-              päivänä. Käytettäessä tavallista sähköistä tiedoksiantoa
-              asianosaisen katsotaan saaneen päätöksestä tiedon, jollei muuta
-              näytetä kolmantena päivänä viestin lähettämisestä.
-              Tiedoksisaantipäivää ei lueta määräaikaan. Jos määräajan viimeinen
-              päivä on pyhäpäivä, itsenäisyyspäivä, vapunpäivä, joulu- tai
-              juhannusaatto tai arkilauantai, saa tehtävän toimittaa
-              ensimmäisenä arkipäivänä sen jälkeen.
-            </P>
-            <H3>Oikaisuviranomainen</H3>
-            <P>Oikaisu tehdään Länsi- ja Sisä-Suomen aluehallintovirastolle.</P>
-            <P>
-              Länsi- ja Sisä-Suomen aluehallintovirasto
-              <br />
-              Käyntiosoite: Vapaudenkatu 58, 40100 Jyväskylä
-              <br />
-              Virastoaika: ma-pe 8.00–16.15
-              <br />
-              Postiosoite: PL 5, 13035 AVI
-              <br />
-              Sähköposti: kirjaamo.lansi@avi.fi
-              <br />
-              Puhelin: 0295 016 000
-            </P>
-            <H3>Oikaisuvaatimuksen muoto ja sisältö</H3>
-            <P>
-              Oikaisuvaatimus on tehtävä kirjallisesti. Myös sähköinen asiakirja
-              täyttää vaatimuksen kirjallisesta muodosta.
-            </P>
-            <P $noMargin>Oikaisuvaatimuksessa on ilmoitettava</P>
-            <ul>
-              <li>
-                Oikaisuvaatimuksen tekijän nimi, kotikunta, postiosoite,
-                puhelinnumero ja muut asian hoitamiseksi tarvittavat
-                yhteystiedot
-              </li>
-              <li>päätös, johon haetaan oikaisua</li>
-              <li>
-                miltä osin päätökseen haetaan oikaisua ja mitä oikaisua siihen
-                vaaditaan tehtäväksi
-              </li>
-              <li>vaatimuksen perusteet</li>
-            </ul>
-            <P>
-              Jos oikaisuvaatimuspäätös voidaan antaa tiedoksi sähköisenä
-              viestinä, yhteystietona pyydetään ilmoittamaan myös
-              sähköpostiosoite.
-            </P>
-            <P>
-              Jos oikaisuvaatimuksen tekijän puhevaltaa käyttää hänen laillinen
-              edustajansa tai asiamiehensä tai jos oikaisuvaatimuksen laatijana
-              on joku muu henkilö, oikaisuvaatimuksessa on ilmoitettava myös
-              tämän nimi ja kotikunta.
-            </P>
-            <P $noMargin>Oikaisuvaatimukseen on liitettävä</P>
-            <ul>
-              <li>
-                päätös, johon haetaan oikaisua, alkuperäisenä tai jäljennöksenä
-              </li>
-              <li>
-                todistus siitä, minä päivänä päätös on annettu tiedoksi, tai muu
-                selvitys oikaisuvaatimusajan alkamisen ajankohdasta
-              </li>
-              <li>
-                asiakirjat, joihin oikaisuvaatimuksen tekijä vetoaa
-                oikaisuvaatimuksensa tueksi, jollei niitä ole jo aikaisemmin
-                toimitettu viranomaiselle.
-              </li>
-            </ul>
-            <H3>Oikaisuvaatimuksen toimittaminen</H3>
-            <P>
-              Oikaisuvaatimuskirjelmä on toimitettava oikaisuvaatimusajan
-              kuluessa oikaisuvaatimusviranomaiselle. Oikaisuvaatimuskirjelmän
-              tulee olla perillä oikaisuvaatimusajan viimeisenä päivänä ennen
-              viraston aukiolon päättymistä. Oikaisuvaatimuksen lähettäminen
-              postitse tai sähköisesti tapahtuu lähettäjän omalla vastuulla.
-            </P>
-          </>
-        )
-      }
     }
   }
 }

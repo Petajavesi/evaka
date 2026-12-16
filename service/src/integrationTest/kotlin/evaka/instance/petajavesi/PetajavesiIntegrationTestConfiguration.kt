@@ -8,14 +8,15 @@ import com.auth0.jwt.algorithms.Algorithm
 import evaka.core.BucketEnv
 import evaka.core.shared.config.getTestDataSource
 import evaka.core.shared.db.configureJdbi
-import evaka.core.vtjclient.service.persondetails.IPersonDetailsService
-import evaka.core.vtjclient.service.persondetails.MockPersonDetailsService
+import evaka.core.vtj.MockVtjClient
+import evaka.core.vtj.VtjClient
 import java.security.KeyPairGenerator
 import java.security.interfaces.RSAPublicKey
 import javax.sql.DataSource
 import org.jdbi.v3.core.Jdbi
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
 import org.springframework.ws.transport.WebServiceMessageSender
 import org.springframework.ws.transport.http.HttpUrlConnectionMessageSender
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
@@ -46,7 +47,7 @@ class PetajavesiIntegrationTestConfiguration {
      */
     @Bean fun webServiceMessageSender(): WebServiceMessageSender = HttpUrlConnectionMessageSender()
 
-    @Bean fun personDetailsService(): IPersonDetailsService = MockPersonDetailsService()
+    @Bean @Primary fun mockVtjClient(): VtjClient = MockVtjClient()
 
     @Bean
     fun s3Client(bucketEnv: BucketEnv): S3Client =
@@ -56,8 +57,8 @@ class PetajavesiIntegrationTestConfiguration {
                     .buildWithDefaults(
                         AttributeMap.builder()
                             .put(SdkHttpConfigurationOption.TRUST_ALL_CERTIFICATES, true)
-                            .build()
-                    )
+                            .build(),
+                    ),
             )
             .region(Region.EU_WEST_1)
             .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build())
@@ -67,8 +68,8 @@ class PetajavesiIntegrationTestConfiguration {
                     AwsBasicCredentials.create(
                         bucketEnv.localS3AccessKeyId,
                         bucketEnv.localS3SecretAccessKey,
-                    )
-                )
+                    ),
+                ),
             )
             .build()
             .also { client ->
@@ -92,8 +93,8 @@ class PetajavesiIntegrationTestConfiguration {
                     AwsBasicCredentials.create(
                         bucketEnv.localS3AccessKeyId,
                         bucketEnv.localS3SecretAccessKey,
-                    )
-                )
+                    ),
+                ),
             )
             .build()
 

@@ -83,7 +83,7 @@ class ServiceNeedQueriesIntegrationTest : AbstractPetajavesiIntegrationTest() {
                 childId = child.id,
                 placementUnitId = daycare.id,
                 serviceNeedOptionId = optionId,
-            )
+            ),
         )
         return decision.id
     }
@@ -103,7 +103,7 @@ class ServiceNeedQueriesIntegrationTest : AbstractPetajavesiIntegrationTest() {
                 periodStart = period.start,
                 periodEnd = period.end,
                 rows = listOf(row),
-            )
+            ),
         )
         return row.id
     }

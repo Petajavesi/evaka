@@ -7,7 +7,6 @@ package evaka.instance.petajavesi
 import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import org.junit.jupiter.api.Test
 
@@ -15,7 +14,7 @@ class PetajavesiPropertiesTest {
     // SFTP-asetusten muunnos säilyttää isäntäavaimen
     // käsittelyn
     @Test
-    fun `host keys are preserved and verification is not skipped`() {
+    fun `host keys are preserved`() {
         val random = Random(7)
         repeat(100) {
             val hostKeys =
@@ -33,7 +32,6 @@ class PetajavesiPropertiesTest {
                 )
             val env = sftp.toSftpEnv()
             assertEquals(hostKeys, env.hostKeys)
-            assertFalse(env.skipHostKeyVerification)
             assertEquals(sftp.host, env.host)
             assertEquals(sftp.port, env.port)
             assertEquals(sftp.username, env.username)

@@ -14,7 +14,7 @@ import { combine } from 'lib-common/api'
 import type { Action } from 'lib-common/generated/action'
 import { colors } from 'lib-common/themes/evaka-theme'
 import { ChipWrapper, SelectionChip } from 'lib-components/atoms/Chip'
-import { CityLogo } from 'lib-components/atoms/CityLogo' // Petäjävesi: kuntalogo ylätunnisteeseen (upstream-poikkeuslista)
+import { CityLogo, cityLogoWidth } from 'lib-components/atoms/CityLogo' // Petäjävesi: kuntalogo ylätunnisteeseen (upstream-poikkeuslista)
 import { EvakaLogo, evakaLogoWidth } from 'lib-components/atoms/EvakaLogo'
 import HorizontalLine from 'lib-components/atoms/HorizontalLine'
 import NavLink, { useIsRouteActive } from 'lib-components/atoms/NavLink'
@@ -237,7 +237,9 @@ const userNameWidth = 162
 const userIconWidth = 32
 
 const gapWidth = parseInt(headerGap)
-const logoWidth = parseInt(logoMargin) + evakaLogoWidth
+// Petäjävesi: kuntalogo on eVaka-logon vasemmalla puolella oma flex-lapsensa, joten se vie leveytensä ja yhden välin.
+const logoWidth =
+  parseInt(logoMargin) + evakaLogoWidth + cityLogoWidth + gapWidth
 const navLinkCompactSpacing = 2 * (navLinkCompactMargin + navLinkBorderWidth)
 const navLinkSpaciousSpacing = 2 * (navLinkSpaciousMargin + navLinkBorderWidth)
 const unreadCountWidth = parseInt(unreadCountMargin) + parseInt(unreadCountSize)
@@ -334,6 +336,7 @@ function HeaderContainer({
       $breakpoints={breakpoints}
     >
       <NavbarContainer>
+        <CityLogo />
         <LogoLink to="/">
           <EvakaLogo color={colors.main.m1} />
         </LogoLink>

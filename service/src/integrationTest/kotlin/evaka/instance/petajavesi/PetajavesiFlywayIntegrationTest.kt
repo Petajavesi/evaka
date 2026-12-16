@@ -59,7 +59,7 @@ class PetajavesiFlywayIntegrationTest : AbstractPetajavesiIntegrationTest() {
                 mapOf(
                     "application_user" to "evaka_application_local",
                     "migration_user" to "evaka_migration_local",
-                )
+                ),
             )
             .load()
             .migrate()
@@ -67,7 +67,7 @@ class PetajavesiFlywayIntegrationTest : AbstractPetajavesiIntegrationTest() {
 
     private fun Database.Read.serviceNeedOptions(): List<String> = createQuery {
         sql(
-            "SELECT concat_ws('|', id, name_fi, fee_coefficient, valid_from, valid_to) FROM service_need_option ORDER BY id"
+            "SELECT concat_ws('|', id, name_fi, fee_coefficient, valid_from, valid_to) FROM service_need_option ORDER BY id",
         )
     }
         .toList<String>()
@@ -84,7 +84,7 @@ SELECT relname FROM pg_class
 WHERE relnamespace = 'public'::regnamespace
   AND 'autovacuum_analyze_scale_factor=0' = ANY(reloptions)
   AND 'autovacuum_analyze_threshold=50000' = ANY(reloptions)
-"""
+""",
         )
     }
         .toList<String>()

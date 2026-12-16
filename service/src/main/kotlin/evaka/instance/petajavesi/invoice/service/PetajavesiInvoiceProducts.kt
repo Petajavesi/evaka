@@ -14,11 +14,11 @@ import evaka.core.placement.PlacementType
 
 object PetajavesiInvoiceProducts {
     enum class Product(
-        val nameFi: String
+        val nameFi: String,
         // val nameSv: String, // Uncomment if Swedish names are needed
     ) {
         DAYCARE(
-            "Varhaiskasvatusmaksu"
+            "Varhaiskasvatusmaksu",
             // "Avgift för småbarnspedagogik" // Uncomment if Swedish names are needed
         ),
         DAYCARE_DISCOUNT("Varhaiskasvatusmaksun alennus"),
@@ -86,7 +86,7 @@ object PetajavesiInvoiceProducts {
                         Product.PRESCHOOL_WITH_DAYCARE_INCREASE
                     else ->
                         error(
-                            "No product mapping found for product + fee alteration type combo ($productKey + $feeAlterationType)"
+                            "No product mapping found for product + fee alteration type combo ($productKey + $feeAlterationType)",
                         )
                 }
             return product.key

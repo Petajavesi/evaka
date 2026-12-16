@@ -16,7 +16,7 @@ import evaka.core.shared.db.Database
  * monista laskurivejä. Jos osumia on useita, valitaan viimeisin voimassaolon alun mukaan.
  */
 fun Database.Read.getServiceNeedNamesByInvoiceRow(
-    rowIds: Set<InvoiceRowId>
+    rowIds: Set<InvoiceRowId>,
 ): Map<InvoiceRowId, String> {
     if (rowIds.isEmpty()) return emptyMap()
     return createQuery {
@@ -31,7 +31,7 @@ JOIN fee_decision ON fee_decision_child.fee_decision_id = fee_decision.id
 JOIN service_need_option ON fee_decision_child.service_need_option_id = service_need_option.id
 WHERE row.id = ANY(${bind(rowIds.toList())})
 ORDER BY row.id, lower(fee_decision.valid_during) DESC, fee_decision.id
-"""
+""",
         )
     }
         .toMap { columnPair<InvoiceRowId, String>("id", "name_fi") }

@@ -4,8 +4,18 @@
 
 import type { CommonCustomizations } from 'lib-customizations/types'
 
-import theme from './petajavesi-theme'
-
-const customizations: CommonCustomizations = { theme }
+const customizations: CommonCustomizations = {
+  placementTypes: [
+    'PRESCHOOL',
+    'PRESCHOOL_DAYCARE',
+    'DAYCARE',
+    'DAYCARE_PART_TIME',
+    'PREPARATORY',
+    'PREPARATORY_DAYCARE',
+    'CLUB',
+    'TEMPORARY_DAYCARE',
+    'TEMPORARY_DAYCARE_PART_DAY'
+  ]
+}
 
 export default customizations

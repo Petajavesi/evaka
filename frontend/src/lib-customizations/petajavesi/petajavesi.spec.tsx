@@ -181,8 +181,8 @@ describe('deep merge of translations', () => {
 
 // Yhdistetty käännöspuu ei sisällä tyhjiä arvoja eikä
 // avaimen nimiä. Tarkennus: upstreamin oletuskäännöksissä ja Espoon customizationissa on
-// tietoisesti tyhjiä arvoja (esim. components.treeDropdown.expandDropdown ja
-// decisions.assistanceDecisions.decision.unitMayChange); ne periytyvät Petäjävedelle sellaisinaan
+// tietoisesti tyhjiä arvoja (esim. components.treeDropdown.expandDropdown); ne periytyvät
+// Petäjävedelle sellaisinaan
 // eikä niitä lasketa poikkeamiksi. Petäjäveden omat ylikirjoitukset eivät saa olla tyhjiä.
 describe('merged translations', () => {
   it('contain no empty strings and no key paths as values', async () => {

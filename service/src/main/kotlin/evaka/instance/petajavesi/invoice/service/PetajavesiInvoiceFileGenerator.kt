@@ -36,7 +36,7 @@ object PetajavesiInvoiceFileGenerator {
                         writer.write(formatInvoiceRow(ssn, row))
                         writer.newLine()
                         writer.write(
-                            formatServiceNeedDescription(ssn, row, serviceNeedNames[row.id] ?: "")
+                            formatServiceNeedDescription(ssn, row, serviceNeedNames[row.id] ?: ""),
                         )
                         writer.newLine()
                         writer.write(formatLocationTimeDescription(ssn, row))

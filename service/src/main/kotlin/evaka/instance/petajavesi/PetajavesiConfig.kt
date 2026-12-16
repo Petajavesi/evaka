@@ -5,6 +5,7 @@
 package evaka.instance.petajavesi
 
 import evaka.core.VtjXroadEnv
+import evaka.core.dataremoval.DataRetentionOverrides
 import evaka.core.document.archival.ArchivalIntegrationClient
 import evaka.core.holidayperiod.QuestionnaireType
 import evaka.core.invoicing.domain.PaymentIntegrationClient
@@ -20,7 +21,7 @@ import evaka.core.shared.auth.PasswordSpecification
 import evaka.core.shared.db.DevDataInitializer
 import evaka.core.shared.security.actionrule.ActionRuleMapping
 import evaka.core.titania.TitaniaEmployeeIdConverter
-import evaka.core.vtjclient.config.httpsMessageSender
+import evaka.core.vtj.httpsMessageSender
 import evaka.instance.espoo.DefaultPasswordSpecification
 import evaka.instance.petajavesi.security.PetajavesiActionRuleMapping
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -158,6 +159,8 @@ class PetajavesiConfig {
             it.setDisableMBeanRegistry(false)
         }
 
+    @Bean fun dataRetentionOverrides(): DataRetentionOverrides = DataRetentionOverrides.NONE
+
     @Bean fun actionRuleMapping(): ActionRuleMapping = PetajavesiActionRuleMapping()
 
     @Bean fun mealTypeMapper(): MealTypeMapper = DefaultMealTypeMapper
@@ -171,7 +174,7 @@ class PetajavesiConfig {
                 minUppers = 1,
                 minDigits = 1,
                 minSymbols = 1,
-            )
+            ),
         )
 
     /** Arkistointi-integraatio ei ole käytössä. */

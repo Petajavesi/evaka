@@ -27,7 +27,8 @@ const baseFeatures: FeatureFlags = {
   },
   preschoolApplication: {
     connectedDaycarePreferredStartDate: true,
-    serviceNeedOption: true
+    serviceNeedOption: true,
+    siblingBasis: true
   },
   decisionDraftMultipleUnits: false,
   preschool: true,

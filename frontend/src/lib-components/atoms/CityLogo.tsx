@@ -9,6 +9,8 @@ import styled from 'styled-components'
 import { defaultMargins } from 'lib-components/white-space'
 import { cityLogo } from 'lib-customizations/employee'
 
+export const cityLogoWidth = 144
+
 // Petäjävesi (Petajavesi/evaka-fork): kuntalogo työntekijäkäyttöliittymän ylätunnisteessa.
 // Upstream ei tarjoa customization-pistettä tähän; tiedosto on upstream-poikkeuslistalla.
 export const CityLogo = React.memo(function Logo() {
@@ -22,11 +24,12 @@ export const CityLogo = React.memo(function Logo() {
 
 const Container = styled.div`
   padding: ${defaultMargins.xs} 0;
-  width: 144px;
+  flex: 0 0 auto;
+  width: ${cityLogoWidth}px;
 `
 
 const Img = styled.img`
-  max-width: 144px;
+  max-width: ${cityLogoWidth}px;
   width: auto;
   height: 100%;
 `
