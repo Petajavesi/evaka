@@ -3,22 +3,19 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 [versions]
-bouncycastle = "1.85"
-dd-java-agent = "1.64.2"
+dd-java-agent = "1.65.1"
 flyingsaucer = "10.4.0"
-flyway = "13.1.0"
+flyway = "13.2.0"
 java = "25"
 kotlin = "2.4.10"
-ktfmt = "0.26.0"
+ktfmt = "0.27.0"
 ktlint = "1.8.0"
 ktlint-gradle = "14.2.0"
 mockito = "5.23.0"
 spring-boot = "4.1.0"
-versions = "0.59.0"
+versions = "0.61.0"
 
 [libraries]
-bouncycastle-bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
-bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 dd-java-agent = { module = "com.datadoghq:dd-java-agent", version.ref = "dd-java-agent" }
 flyingsaucer-core = { module = "org.xhtmlrenderer:flying-saucer-core", version.ref = "flyingsaucer" }
 flyingsaucer-pdf = { module = "org.xhtmlrenderer:flying-saucer-pdf", version.ref = "flyingsaucer" }
