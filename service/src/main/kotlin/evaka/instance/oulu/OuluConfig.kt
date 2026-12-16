@@ -11,6 +11,7 @@ import evaka.core.bi.BiExportClient
 import evaka.core.bi.BiExportConfig
 import evaka.core.bi.BiExportJob
 import evaka.core.bi.BiTable
+import evaka.core.dataremoval.DataRetentionOverrides
 import evaka.core.document.archival.ArchivalIntegrationClient
 import evaka.core.emailclient.IEmailMessageProvider
 import evaka.core.holidayperiod.QuestionnaireType
@@ -152,6 +153,8 @@ class OuluConfig {
             deletedMessagePlaceholderTitle = "Viesti on poistettu / Message was deleted",
         )
 
+    @Bean fun dataRetentionOverrides(): DataRetentionOverrides = DataRetentionOverrides.NONE
+
     @Bean fun actionRuleMapping(): ActionRuleMapping = OuluActionRuleMapping()
 
     @Bean
@@ -245,7 +248,7 @@ class OuluConfig {
     fun ouluBiJob(biExportClient: BiExportClient): BiExportJob =
         BiExportJob(
             biExportClient,
-            BiExportConfig(includePII = false, includeLegacyColumns = false, deltaWindowDays = 730),
+            BiExportConfig(includePII = false, includeLegacyColumns = false, windowDays = 730),
         )
 
     @Bean
