@@ -7,17 +7,21 @@ package evaka.core.dvv
 import evaka.core.pis.Creator
 import evaka.core.pis.createParentship
 import evaka.core.pis.getParentships
+import evaka.core.pis.getPartnersForPerson
 import evaka.core.pis.getPersonById
 import evaka.core.pis.getPersonBySSN
 import evaka.core.pis.service.getChildGuardians
 import evaka.core.pis.service.getGuardianChildIds
 import evaka.core.shared.PersonId
+import evaka.core.shared.async.AsyncJob
+import evaka.core.shared.dev.DevFridgePartnership
+import evaka.core.shared.dev.DevParentship
 import evaka.core.shared.dev.DevPerson
 import evaka.core.shared.dev.DevPersonType
 import evaka.core.shared.dev.insert
 import evaka.core.shared.domain.HelsinkiDateTime
 import evaka.core.shared.domain.MockEvakaClock
-import evaka.core.vtjclient.service.persondetails.MockPersonDetailsService
+import evaka.core.vtjclient.service.persondetails.MockVtjClient
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
@@ -26,6 +30,7 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.mock
 
 class DvvModificationsServiceIntegrationTest :
     DvvModificationsServiceIntegrationTestBase(resetDbBeforeEach = true) {
@@ -38,7 +43,7 @@ class DvvModificationsServiceIntegrationTest :
     fun `get modification token for today`() {
         val caretaker =
             testPerson.copy(firstName = "Harri", lastName = "Huoltaja", ssn = "010579-9999")
-        MockPersonDetailsService.addPersons(caretaker)
+        MockVtjClient.addPersons(caretaker)
 
         db.read { assertEquals("101", it.getNextDvvModificationToken()) }
 
@@ -55,6 +60,67 @@ class DvvModificationsServiceIntegrationTest :
         }
 
         db.transaction { tx -> tx.deleteDvvModificationToken("101") }
+    }
+
+    @Test
+    fun `the first run seeds the token from DVV and reads the modifications`() {
+        db.transaction { tx -> tx.deleteDvvModificationToken("100") }
+        val ssn = "010179-9992"
+        createTestPerson(testPerson.copy(firstName = "Ville", lastName = "Vanhanimi", ssn = ssn))
+        MockVtjClient.addPersons(
+            testPerson.copy(firstName = "Urkki", lastName = "Uusinimi", ssn = ssn)
+        )
+
+        assertEquals(1, updatePeopleFromDvv(listOf(ssn)))
+
+        db.read {
+            assertEquals(
+                DvvModificationToken("seed-2020-01-01", "100000021", 0, 0),
+                it.getDvvModificationToken("seed-2020-01-01"),
+            )
+            assertEquals(
+                DvvModificationToken("100000021", "100000022", 1, 1),
+                it.getDvvModificationToken("100000021"),
+            )
+            assertEquals("100000022", it.getNextDvvModificationToken())
+            assertEquals("Urkki", it.getPersonBySSN(ssn)?.firstName)
+        }
+    }
+
+    @Test
+    fun `a seeded first run with no modifications is continued by the next run`() {
+        db.transaction { tx -> tx.deleteDvvModificationToken("100") }
+
+        assertEquals(0, updatePeopleFromDvv(emptyList(), LocalDate.of(2020, 1, 1)))
+        assertEquals(0, updatePeopleFromDvv(emptyList(), LocalDate.of(2020, 1, 2)))
+
+        db.read {
+            assertEquals(
+                listOf("seed-2020-01-01", "100000021", "100000022"),
+                it.createQuery { sql("SELECT token FROM dvv_modification_token ORDER BY created") }
+                    .toList<String>(),
+            )
+            assertEquals("100000023", it.getNextDvvModificationToken())
+        }
+    }
+
+    @Test
+    fun `the refresh job reads the SSNs of the persons from the database`() {
+        createTestPerson(testPerson.copy(ssn = "010180-999A"))
+        val clock =
+            MockEvakaClock(HelsinkiDateTime.of(LocalDate.of(2020, 1, 1), LocalTime.of(3, 0)))
+
+        DvvModificationsBatchRefreshService(mock(), dvvModificationsService)
+            .doDvvModificationsRefresh(
+                db,
+                clock,
+                AsyncJob.DvvModificationsRefresh(requestingUserId = UUID.randomUUID()),
+            )
+
+        assertEquals(
+            LocalDate.of(2019, 7, 30),
+            db.read { it.getPersonBySSN("010180-999A") }?.dateOfDeath,
+        )
     }
 
     @Test
@@ -77,9 +143,55 @@ class DvvModificationsServiceIntegrationTest :
     }
 
     @Test
+    fun `person date of death ends the fridge relations on the date of death`() {
+        val dead = testPerson.copy(ssn = "010180-999A")
+        val partner = testPerson.copy(id = PersonId(UUID.randomUUID()), ssn = null)
+        val child =
+            testPerson.copy(
+                id = PersonId(UUID.randomUUID()),
+                ssn = null,
+                dateOfBirth = LocalDate.of(2017, 6, 1),
+            )
+        createTestPerson(dead)
+        createTestPerson(partner)
+        createTestPerson(child)
+        db.transaction { tx ->
+            tx.insert(
+                DevParentship(
+                    childId = child.id,
+                    headOfChildId = dead.id,
+                    startDate = LocalDate.of(2018, 1, 1),
+                    endDate = LocalDate.of(2035, 5, 31),
+                )
+            )
+            tx.insert(
+                DevFridgePartnership(
+                    first = dead.id,
+                    second = partner.id,
+                    startDate = LocalDate.of(2018, 1, 1),
+                )
+            )
+        }
+
+        updatePeopleFromDvv(listOf("010180-999A"))
+
+        val dateOfDeath = LocalDate.of(2019, 7, 30)
+        db.read { tx ->
+            assertEquals(
+                listOf(dateOfDeath),
+                tx.getParentships(headOfChildId = dead.id, childId = null).map { it.endDate },
+            )
+            assertEquals(
+                listOf(dateOfDeath),
+                tx.getPartnersForPerson(dead.id, includeConflicts = false).map { it.endDate },
+            )
+        }
+    }
+
+    @Test
     fun `person restricted details started`() {
         createTestPerson(testPerson.copy(ssn = "020180-999Y"))
-        MockPersonDetailsService.addPersons(
+        MockVtjClient.addPersons(
             testPerson.copy(
                 ssn = "020180-999Y",
                 streetAddress = "",
@@ -111,7 +223,7 @@ class DvvModificationsServiceIntegrationTest :
                 municipalityOfResidence = "",
             )
         )
-        MockPersonDetailsService.addPersons(
+        MockVtjClient.addPersons(
             testPerson.copy(
                 ssn = "030180-999L",
                 streetAddress = "Uusitie 17 A 2",
@@ -134,7 +246,7 @@ class DvvModificationsServiceIntegrationTest :
     @Test
     fun `person address change`() {
         createTestPerson(testPerson.copy(ssn = "040180-9998"))
-        MockPersonDetailsService.addPersons(
+        MockVtjClient.addPersons(
             testPerson.copy(
                 ssn = "040180-9998",
                 streetAddress = "Uusitie 17 A 2",
@@ -169,8 +281,8 @@ class DvvModificationsServiceIntegrationTest :
         val caretaker: DevPerson = testPerson.copy(ssn = "050180-999W")
 
         createTestPerson(custodian)
-        MockPersonDetailsService.addPersons(caretaker, custodian)
-        MockPersonDetailsService.addDependants(caretaker, custodian)
+        MockVtjClient.addPersons(caretaker, custodian)
+        MockVtjClient.addDependants(caretaker, custodian)
 
         updatePeopleFromDvv(listOf("050180-999W"))
         val dvvCustodian = db.read { it.getPersonBySSN("050118A999W") }!!
@@ -180,7 +292,7 @@ class DvvModificationsServiceIntegrationTest :
             db.read { tx ->
                 tx.getChildGuardians(dvvCustodian.id)
                     .mapNotNull { tx.getPersonById(it) }
-                    .any { guardian -> guardian.identity.toString() == caretaker.ssn }
+                    .any { guardian -> guardian.ssn!!.value == caretaker.ssn }
             }
         )
     }
@@ -192,8 +304,8 @@ class DvvModificationsServiceIntegrationTest :
             testPerson.copy(firstName = "Harri", lastName = "Huoltaja", ssn = "060180-999J")
 
         createTestPerson(custodian)
-        MockPersonDetailsService.addPersons(caretaker, custodian)
-        MockPersonDetailsService.addDependants(caretaker, custodian)
+        MockVtjClient.addPersons(caretaker, custodian)
+        MockVtjClient.addDependants(caretaker, custodian)
 
         updatePeopleFromDvv(listOf("060118A999J"))
         val dvvCaretaker = db.read { it.getPersonBySSN("060180-999J") }!!
@@ -204,7 +316,7 @@ class DvvModificationsServiceIntegrationTest :
             db.read { tx ->
                 tx.getGuardianChildIds(dvvCaretaker.id)
                     .mapNotNull { tx.getPersonById(it) }
-                    .any { child -> child.identity.toString() == custodian.ssn }
+                    .any { child -> child.ssn!!.value == custodian.ssn }
             }
         )
     }
@@ -216,8 +328,8 @@ class DvvModificationsServiceIntegrationTest :
             testPerson.copy(firstName = "Harri", lastName = "Huoltaja", ssn = "010579-9999")
 
         createTestPerson(custodian)
-        MockPersonDetailsService.addPersons(caretaker, custodian)
-        MockPersonDetailsService.addDependants(caretaker, custodian)
+        MockVtjClient.addPersons(caretaker, custodian)
+        MockVtjClient.addDependants(caretaker, custodian)
 
         updatePeopleFromDvv(listOf("yksinhuoltaja-muutos"))
         val dvvCaretaker = db.read { it.getPersonBySSN(caretaker.ssn!!) }!!
@@ -228,7 +340,7 @@ class DvvModificationsServiceIntegrationTest :
             db.read { tx ->
                 tx.getGuardianChildIds(dvvCaretaker.id)
                     .mapNotNull { tx.getPersonById(it) }
-                    .any { child -> child.identity.toString() == custodian.ssn }
+                    .any { child -> child.ssn!!.value == custodian.ssn }
             }
         )
     }
@@ -238,7 +350,7 @@ class DvvModificationsServiceIntegrationTest :
         val targetPerson: DevPerson =
             testPerson.copy(ssn = "140921A999X", streetAddress = "Tuntemattoman katuosoite")
         createTestPerson(targetPerson)
-        MockPersonDetailsService.addPersons(targetPerson)
+        MockVtjClient.addPersons(targetPerson)
         updatePeopleFromDvv(listOf("tuntematon_muutos"))
         val updatedPerson = db.read { it.getPersonBySSN(targetPerson.ssn!!) }!!
         assertEquals(targetPerson.streetAddress, updatedPerson.streetAddress)
@@ -253,7 +365,7 @@ class DvvModificationsServiceIntegrationTest :
             testPerson.copy(firstName = "Urkki", lastName = "Uusinimi", ssn = SSN)
 
         createTestPerson(personWithOldName)
-        MockPersonDetailsService.addPersons(personWithNewName)
+        MockVtjClient.addPersons(personWithNewName)
 
         updatePeopleFromDvv(listOf(SSN))
         val updatedPerson = db.read { it.getPersonBySSN(SSN) }!!
@@ -264,26 +376,38 @@ class DvvModificationsServiceIntegrationTest :
     @Test
     fun `paging works`() {
         // The mock server has been rigged so that if the token is negative, it will return the
-        // requested batch with
-        // ajanTasalla=false and next token = token + 1 causing the dvv client to do a request for
-        // the subsequent page,
-        // until token is 0 and then it will return ajanTasalla=true
-        // So if the paging works correctly there should Math.abs(original_token) + 1 identical
-        // records
+        // requested batch with ajanTasalla=false and next token = token + 1 causing the dvv client
+        // to do a request for the subsequent page, until token is 0 and then it will return
+        // ajanTasalla=true. So if the paging works correctly there should be
+        // Math.abs(original_token) + 1 identical records
         db.transaction { it.storeDvvModificationToken("10000", "-2", 0, 0) }
-        try {
-            createTestPerson(testPerson.copy(ssn = "010180-999A"))
-            assertEquals(3, updatePeopleFromDvv(listOf("010180-999A")))
-            db.read {
-                assertEquals("1", it.getNextDvvModificationToken())
-                assertEquals(
-                    LocalDate.parse("2019-07-30"),
-                    it.getPersonBySSN("010180-999A")?.dateOfDeath,
-                )
-            }
-        } finally {
-            db.transaction { it.deleteDvvModificationToken("0") }
+        createTestPerson(testPerson.copy(ssn = "010180-999A"))
+        assertEquals(3, updatePeopleFromDvv(listOf("010180-999A")))
+        db.read {
+            assertEquals("1", it.getNextDvvModificationToken())
+            assertEquals(
+                LocalDate.parse("2019-07-30"),
+                it.getPersonBySSN("010180-999A")?.dateOfDeath,
+            )
+            assertEquals(
+                DvvModificationToken("-2", "-1", 1, 1),
+                it.getDvvModificationToken("-2"),
+            )
+            assertEquals(DvvModificationToken("-1", "0", 1, 1), it.getDvvModificationToken("-1"))
+            assertEquals(DvvModificationToken("0", "1", 1, 1), it.getDvvModificationToken("0"))
         }
+    }
+
+    @Test
+    fun `after a failure on a page the next run continues from that page`() {
+        db.transaction { it.storeDvvModificationToken("10000", "-2", 0, 0) }
+
+        // The mock server fails when the token is 0, which is the third page
+        assertThrows<Exception> { updatePeopleFromDvv(listOf("fail-on-token-0")) }
+        db.read { assertEquals("0", it.getNextDvvModificationToken()) }
+
+        assertEquals(0, updatePeopleFromDvv(emptyList()))
+        db.read { assertEquals("1", it.getNextDvvModificationToken()) }
     }
 
     @Test
@@ -294,8 +418,8 @@ class DvvModificationsServiceIntegrationTest :
         val child = testPerson.copy(dateOfBirth = childDateOfBirth, ssn = "010120A123K")
 
         createTestPerson(personWithoutChildren)
-        MockPersonDetailsService.addPersons(personWithoutChildren, child)
-        MockPersonDetailsService.addDependants(personWithoutChildren, child)
+        MockVtjClient.addPersons(personWithoutChildren, child)
+        MockVtjClient.addDependants(personWithoutChildren, child)
 
         db.read { tx ->
             val person = tx.getPersonBySSN(ssn)
@@ -322,8 +446,8 @@ class DvvModificationsServiceIntegrationTest :
         val currentDate = childDateOfBirth.plusMonths(3)
 
         createTestPerson(personWithoutChildren)
-        MockPersonDetailsService.addPersons(personWithoutChildren, child)
-        MockPersonDetailsService.addDependants(personWithoutChildren, child)
+        MockVtjClient.addPersons(personWithoutChildren, child)
+        MockVtjClient.addDependants(personWithoutChildren, child)
 
         db.read { tx ->
             val person = tx.getPersonBySSN(ssn)
@@ -350,8 +474,8 @@ class DvvModificationsServiceIntegrationTest :
         val currentDate = childDateOfBirth.plusMonths(4)
 
         createTestPerson(personWithoutChildren)
-        MockPersonDetailsService.addPersons(personWithoutChildren, child)
-        MockPersonDetailsService.addDependants(personWithoutChildren, child)
+        MockVtjClient.addPersons(personWithoutChildren, child)
+        MockVtjClient.addDependants(personWithoutChildren, child)
 
         db.read { tx ->
             val person = tx.getPersonBySSN(ssn)
@@ -385,8 +509,8 @@ class DvvModificationsServiceIntegrationTest :
         createTestPerson(personWithoutChildren)
         createTestPerson(parent)
         createTestPerson(child)
-        MockPersonDetailsService.addPersons(personWithoutChildren, child)
-        MockPersonDetailsService.addDependants(personWithoutChildren, child)
+        MockVtjClient.addPersons(personWithoutChildren, child)
+        MockVtjClient.addDependants(personWithoutChildren, child)
         db.transaction {
             it.createParentship(
                 child.id,

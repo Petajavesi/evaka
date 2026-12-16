@@ -24,7 +24,7 @@ VALUES (${bind(token)}, ${bind(nextToken)}, ${bind(ssnsSent)}, ${bind(modificati
         .execute()
 }
 
-fun Database.Read.getNextDvvModificationToken(): String {
+fun Database.Read.getNextDvvModificationToken(): String? {
     return createQuery {
         sql(
             """
@@ -35,7 +35,7 @@ LIMIT 1
 """
         )
     }
-        .exactlyOne<String>()
+        .exactlyOneOrNull<String>()
 }
 
 fun Database.Read.getDvvModificationToken(token: String): DvvModificationToken {
@@ -56,17 +56,17 @@ fun Database.Transaction.deleteDvvModificationToken(token: String) {
         .execute()
 }
 
-fun Database.Read.getPersonIdsBySsns(ssns: List<String>): List<PersonId> {
+fun Database.Read.getPersonIdsBySsns(ssns: List<String>): Map<String, PersonId> {
     return createQuery {
         sql(
             """
-SELECT id 
+SELECT social_security_number, id
 FROM person
 WHERE social_security_number = ANY (${bind(ssns)})
 """
         )
     }
-        .toList<PersonId>()
+        .toMap { columnPair("social_security_number", "id") }
 }
 
 data class DvvModificationToken(

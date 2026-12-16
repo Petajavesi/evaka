@@ -10,8 +10,9 @@ import evaka.core.pis.Creator
 import evaka.core.pis.createPartnership
 import evaka.core.pis.getParentships
 import evaka.core.pis.getPersonById
-import evaka.core.shared.async.AsyncJob
+import evaka.core.shared.PersonId
 import evaka.core.shared.auth.AuthenticatedUser
+import evaka.core.shared.db.Database
 import evaka.core.shared.dev.DevEmployee
 import evaka.core.shared.dev.DevFosterParent
 import evaka.core.shared.dev.DevPerson
@@ -21,9 +22,9 @@ import evaka.core.shared.domain.DateRange
 import evaka.core.shared.domain.HelsinkiDateTime
 import evaka.core.shared.domain.MockEvakaClock
 import evaka.core.vtjclient.mapper.VtjHenkiloMapper
-import evaka.core.vtjclient.service.persondetails.MockPersonDetailsService
-import evaka.core.vtjclient.service.persondetails.VTJPersonDetailsService
-import evaka.core.vtjclient.service.vtjclient.IVtjClientService
+import evaka.core.vtjclient.service.persondetails.MockVtjClient
+import evaka.core.vtjclient.service.persondetails.SoapVtjClient
+import evaka.core.vtjclient.service.vtjclient.VtjSoapTransport
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -47,15 +48,15 @@ class FridgeFamilyServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach
         adult2 = createPerson("150786-1766", "Äiti")
         child1 = createPerson("120915A931W", "Lapsi1")
         child2 = createPerson("101221A999S", "Lapsi2")
-        MockPersonDetailsService.addPersons(adult1, adult2, child1, child2)
+        MockVtjClient.addPersons(adult1, adult2, child1, child2)
     }
 
     @Autowired lateinit var fridgeFamilyService: FridgeFamilyService
 
     @Test
     fun `First adult becomes the head of all common children`() {
-        MockPersonDetailsService.addDependants(adult1.identity, child1.identity, child2.identity)
-        MockPersonDetailsService.addDependants(adult2.identity, child1.identity, child2.identity)
+        MockVtjClient.addDependants(adult1, child1, child2)
+        MockVtjClient.addDependants(adult2, child1, child2)
 
         db.transaction {
             it.insert(employee)
@@ -70,7 +71,7 @@ class FridgeFamilyServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach
             )
         }
 
-        fridgeFamilyService.doVTJRefresh(db, AsyncJob.VTJRefresh(adult1.id), mockToday)
+        fridgeFamilyService.doVTJRefresh(db, mockToday, adult1.id)
 
         db.read {
             assertEquals(
@@ -88,7 +89,7 @@ class FridgeFamilyServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach
 
     @Test
     fun `Do not add fridge parentships automatically for children with foster parent`() {
-        MockPersonDetailsService.addDependants(adult1.identity, child1.identity, child2.identity)
+        MockVtjClient.addDependants(adult1, child1, child2)
 
         db.transaction { tx ->
             tx.insert(
@@ -106,7 +107,7 @@ class FridgeFamilyServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach
             )
         }
 
-        fridgeFamilyService.doVTJRefresh(db, AsyncJob.VTJRefresh(adult1.id), mockToday)
+        fridgeFamilyService.doVTJRefresh(db, mockToday, adult1.id)
 
         db.read {
             assertEquals(
@@ -124,8 +125,8 @@ class FridgeFamilyServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach
 
     @Test
     fun `New child is added to existing head of family`() {
-        MockPersonDetailsService.addDependants(adult1.identity, child1.identity)
-        MockPersonDetailsService.addDependants(adult2.identity, child1.identity)
+        MockVtjClient.addDependants(adult1, child1)
+        MockVtjClient.addDependants(adult2, child1)
 
         db.transaction {
             it.insert(employee)
@@ -140,7 +141,7 @@ class FridgeFamilyServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach
             )
         }
 
-        fridgeFamilyService.doVTJRefresh(db, AsyncJob.VTJRefresh(adult1.id), mockToday)
+        fridgeFamilyService.doVTJRefresh(db, mockToday, adult1.id)
 
         db.read {
             assertEquals(
@@ -150,14 +151,14 @@ class FridgeFamilyServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach
             )
         }
 
-        MockPersonDetailsService.addDependants(adult1.identity, child2.identity)
-        MockPersonDetailsService.addDependants(adult2.identity, child2.identity)
+        MockVtjClient.addDependants(adult1, child2)
+        MockVtjClient.addDependants(adult2, child2)
 
         // Note: the person to update here is the other adult2. Implementation should
         // detect that her partner already has a fridge family and add the child to that one instead
         // of
         // creating a new fridge family for this other adult2
-        fridgeFamilyService.doVTJRefresh(db, AsyncJob.VTJRefresh(adult1.id), mockToday)
+        fridgeFamilyService.doVTJRefresh(db, mockToday, adult1.id)
 
         db.read {
             assertEquals(
@@ -175,8 +176,8 @@ class FridgeFamilyServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach
 
     @Test
     fun `guardians are added to child`() {
-        MockPersonDetailsService.addDependants(adult1.identity, child1.identity)
-        MockPersonDetailsService.addDependants(adult2.identity, child1.identity)
+        MockVtjClient.addDependants(adult1, child1)
+        MockVtjClient.addDependants(adult2, child1)
 
         fridgeFamilyService.updateGuardianOrChildFromVtj(
             db,
@@ -191,24 +192,89 @@ class FridgeFamilyServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach
         )
     }
 
+    @Test
+    fun `refresh keeps existing guardian relations and removes ended ones`() {
+        MockVtjClient.addDependants(adult1, child1)
+        MockVtjClient.addDependants(adult2, child1)
+        fridgeFamilyService.updateGuardianOrChildFromVtj(
+            db,
+            AuthenticatedUser.SystemInternalUser,
+            mockToday,
+            child1.id,
+        )
+        val createdBefore = db.read { it.getGuardianCreated(adult1.id, child1.id) }
+
+        // adult2 is no longer a guardian of child1 in VTJ
+        MockVtjClient.reset()
+        MockVtjClient.addPersons(adult1, adult2, child1, child2)
+        MockVtjClient.addDependants(adult1, child1)
+        fridgeFamilyService.updateGuardianOrChildFromVtj(
+            db,
+            AuthenticatedUser.SystemInternalUser,
+            mockToday,
+            child1.id,
+        )
+
+        db.read { tx ->
+            assertEquals(listOf(adult1.id), tx.getChildGuardians(child1.id))
+            assertEquals(createdBefore, tx.getGuardianCreated(adult1.id, child1.id))
+        }
+    }
+
+    @Test
+    fun `refreshing a child adds it once to the family of its guardians who are partners`() {
+        MockVtjClient.addDependants(adult1, child1)
+        MockVtjClient.addDependants(adult2, child1)
+
+        db.transaction {
+            it.insert(employee)
+            it.createPartnership(
+                adult1.id,
+                adult2.id,
+                mockToday.today(),
+                null,
+                false,
+                Creator.User(partnershipCreator),
+                mockToday.now(),
+            )
+        }
+
+        fridgeFamilyService.updateGuardianOrChildFromVtj(
+            db,
+            AuthenticatedUser.SystemInternalUser,
+            mockToday,
+            child1.id,
+        )
+
+        db.read {
+            assertEquals(
+                listOf(adult1.id),
+                it.getParentships(null, child1.id, false, DateRange(mockToday.today(), null)).map {
+                    parentship ->
+                    parentship.headOfChildId
+                },
+            )
+        }
+    }
+
     @Autowired lateinit var parentshipService: ParentshipService
 
     @Test
     fun testVtjRequestCounts() {
-        val mockVtjClientService: IVtjClientService = MockVtjClientService()
-        MockVtjClientService.resetQueryCounts()
+        val mockVtjSoapTransport: VtjSoapTransport = MockVtjSoapTransport()
+        MockVtjSoapTransport.resetQueryCounts()
 
         val service =
             FridgeFamilyService(
-                PersonService(VTJPersonDetailsService(mockVtjClientService, VtjHenkiloMapper())),
+                PersonService(SoapVtjClient(mockVtjSoapTransport, VtjHenkiloMapper())),
                 parentshipService,
             )
 
-        val parent = DevPerson(ssn = adult1.identity.toString())
-        val child = DevPerson(ssn = child1.identity.toString())
+        val parent = DevPerson(ssn = adult1.ssn!!.value)
+        val child = DevPerson(ssn = child1.ssn!!.value)
 
-        MockVtjClientService.addHUOLTAJAHUOLLETTAVARequestExpectation(parent, listOf(child))
-        MockVtjClientService.addPERUSSANOMA3RequestExpectation(child)
+        MockVtjSoapTransport.addHUOLTAJAHUOLLETTAVARequestExpectation(parent, listOf(child))
+        MockVtjSoapTransport.addPERUSSANOMA3RequestExpectation(child)
         service.updateGuardianOrChildFromVtj(
             db,
             AuthenticatedUser.SystemInternalUser,
@@ -216,8 +282,8 @@ class FridgeFamilyServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach
             adult1.id,
         )
 
-        assertEquals(1, MockVtjClientService.getPERUSSANOMA3RequestCount(child))
-        assertEquals(1, MockVtjClientService.getHUOLTAJAHUOLLETTAVARequestCount(parent))
+        assertEquals(1, MockVtjSoapTransport.getPERUSSANOMA3RequestCount(child))
+        assertEquals(1, MockVtjSoapTransport.getHUOLTAJAHUOLLETTAVARequestCount(parent))
     }
 
     private fun createPerson(ssn: String, firstName: String): PersonDTO {
@@ -240,4 +306,12 @@ class FridgeFamilyServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach
             it.getPersonById(id)!!
         }
     }
+
+    private fun Database.Read.getGuardianCreated(guardianId: PersonId, childId: PersonId) =
+        createQuery {
+            sql(
+                "SELECT created FROM guardian WHERE guardian_id = ${bind(guardianId)} AND child_id = ${bind(childId)}"
+            )
+        }
+        .exactlyOne<HelsinkiDateTime>()
 }

@@ -13,7 +13,7 @@ import evaka.core.decision.DecisionType
 import evaka.core.decision.DecisionUnit
 import evaka.core.decision.PdfReasoning
 import evaka.core.decision.generateDecisionPages
-import evaka.core.identity.ExternalIdentifier
+import evaka.core.identity.Ssn
 import evaka.core.pis.service.PersonDTO
 import evaka.core.setting.SettingType
 import evaka.core.shared.ApplicationId
@@ -250,7 +250,7 @@ class DecisionReasoningPdfRenderTest {
 private fun validDecision(type: DecisionType = DecisionType.PRESCHOOL) =
     Decision(
         DecisionId(UUID.randomUUID()),
-        createdBy = "Matti Käsittelijä",
+        decidedByName = "Matti Käsittelijä",
         type,
         startDate = LocalDate.now(),
         endDate = LocalDate.now().plusMonths(3),
@@ -291,7 +291,7 @@ private fun validChild() =
     PersonDTO(
         PersonId(UUID.randomUUID()),
         duplicateOf = null,
-        ExternalIdentifier.SSN.getInstance("010115A9532"),
+        Ssn.parse("010115A9532"),
         ssnAddingDisabled = false,
         firstName = "Matti",
         lastName = "Meikäläinen",

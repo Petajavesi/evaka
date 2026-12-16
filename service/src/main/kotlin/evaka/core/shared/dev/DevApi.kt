@@ -79,7 +79,7 @@ import evaka.core.holidayperiod.createFixedPeriodQuestionnaire
 import evaka.core.holidayperiod.createOpenRangesQuestionnaire
 import evaka.core.holidayperiod.insertHolidayPeriod
 import evaka.core.identity.ExternalId
-import evaka.core.identity.ExternalIdentifier
+import evaka.core.identity.Ssn
 import evaka.core.incomestatement.IncomeStatementStatus
 import evaka.core.incomestatement.updateIncomeStatementHandled
 import evaka.core.invoicing.data.markVoucherValueDecisionsSent
@@ -156,6 +156,7 @@ import evaka.core.shared.auth.*
 import evaka.core.shared.data.DateSet
 import evaka.core.shared.db.Database
 import evaka.core.shared.db.psqlCause
+import evaka.core.shared.domain.BadRequest
 import evaka.core.shared.domain.Coordinate
 import evaka.core.shared.domain.DateRange
 import evaka.core.shared.domain.EvakaClock
@@ -176,7 +177,7 @@ import evaka.core.user.EvakaUser
 import evaka.core.user.EvakaUserType
 import evaka.core.user.updateLastStrongLogin
 import evaka.core.user.updateWeakLoginCredentials
-import evaka.core.vtjclient.service.persondetails.DummyIdpPersonDetailsService
+import evaka.core.vtjclient.service.persondetails.DummyIdpVtjClient
 import evaka.core.webpush.PushNotificationCategory
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.math.BigDecimal
@@ -230,8 +231,7 @@ class DevApi(
     private val templateDbManager: TemplateDbManager,
     private val jsonMapper: JsonMapper,
 ) {
-    private val personDetailsService: DummyIdpPersonDetailsService =
-        DummyIdpPersonDetailsService(env.vtjMockUrl, jsonMapper)
+    private val vtjClient: DummyIdpVtjClient = DummyIdpVtjClient(env.vtjMockUrl, jsonMapper)
     private val digitransit = MockDigitransit()
 
     private fun runAllAsyncJobs(clock: EvakaClock) {
@@ -250,10 +250,10 @@ class DevApi(
     @PostMapping("/test-mode")
     fun setTestMode(db: Database, @RequestParam enabled: Boolean) {
         if (enabled) {
-            personDetailsService.enterTestMode()
+            vtjClient.enterTestMode()
         } else {
             templateDbManager.resetToOriginal()
-            personDetailsService.exitTestMode()
+            vtjClient.exitTestMode()
         }
         asyncJobRunners.forEach {
             if (enabled) {
@@ -270,7 +270,7 @@ class DevApi(
     fun resetServiceState() {
         templateDbManager.resetToTemplate()
         MockEmailClient.clear()
-        personDetailsService.clearAll()
+        vtjClient.clearAll()
     }
 
     @PostMapping("/run-jobs")
@@ -860,7 +860,7 @@ UPDATE placement SET end_date = ${bind(req.endDate)}, termination_requested_date
         db.connect { dbc ->
             dbc.transaction { tx ->
                 val user = AuthenticatedUser.SystemInternalUser
-                val _ = personService.getUpToDatePersonFromVtj(tx, user, person)
+                val _ = personService.getUpToDatePersonFromVtj(tx, user, now, person)
                 val _ = personService.getGuardians(tx, user, now, person)
                 val _ = personService.getPersonWithChildren(tx, user, now, person)
             }
@@ -2194,8 +2194,7 @@ data class DevPerson(
         PersonDTO(
             id = this.id,
             duplicateOf = this.duplicateOf,
-            identity =
-                this.ssn?.let { ExternalIdentifier.SSN.getInstance(it) } ?: ExternalIdentifier.NoID,
+            ssn = this.ssn?.let { Ssn.parse(it) ?: throw BadRequest("Invalid SSN") },
             ssnAddingDisabled = this.ssnAddingDisabled ?: false,
             firstName = this.firstName,
             lastName = this.lastName,

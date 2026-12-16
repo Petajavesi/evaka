@@ -31,9 +31,15 @@ import {
   refreshMobileSession
 } from './internal/mobile-device-session.ts'
 import { internalAuthStatus } from './internal/routes/auth-status.ts'
+import { createMcpRouter } from './mcp/router.ts'
 import { integrationUserHeader } from './shared/auth/index.ts'
 import type { Config } from './shared/config.ts'
-import { appCommit, enableDevApi, titaniaConfig } from './shared/config.ts'
+import {
+  appCommit,
+  enableDevApi,
+  enableMcp,
+  titaniaConfig
+} from './shared/config.ts'
 import { assertStringProp, toRequestHandler } from './shared/express.ts'
 import { cacheControl } from './shared/middleware/cache-control.ts'
 import { csrf } from './shared/middleware/csrf.ts'
@@ -217,6 +223,11 @@ export function apiRouter(config: Config, redisClient: RedisClient) {
     )
   }
 
+  if (enableMcp) {
+    // MCP server for AI-assisted test data generation (non-production only)
+    router.use(createMcpRouter())
+  }
+
   router.get(
     '/citizen/auth/logout',
     citizenSessions.middleware,
@@ -280,12 +291,11 @@ export function apiRouter(config: Config, redisClient: RedisClient) {
   router.post(
     '/citizen/auth/weak-login',
     express.json(),
-    authWeakLogin(
-      citizenSessions,
-      config.citizen.weakLoginRateLimit,
-      redisClient,
-      config.citizen.cookieSecret
-    )
+    authWeakLogin(citizenSessions, redisClient, config.citizen.cookieSecret, {
+      perUsername: config.citizen.weakLoginRateLimit,
+      perIp: config.citizen.weakLoginIpRateLimit,
+      enforcePerIp: config.citizen.weakLoginIpRateLimitEnforce
+    })
   )
   router.post(
     '/citizen/auth/passkey-login/options',
