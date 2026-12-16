@@ -26,10 +26,13 @@ import evaka.core.dailyservicetimes.deleteOldDailyServiceTimeNotifications
 import evaka.core.dataremoval.DataRemovalService
 import evaka.core.dataremoval.planDataRetentionRuns
 import evaka.core.daycare.controllers.removeDaycareAclForRole
+import evaka.core.daycare.planPersonalMobileDeviceCleanup
 import evaka.core.document.archival.planChildDocumentArchival
 import evaka.core.document.childdocument.ChildDocumentService
 import evaka.core.document.childdocument.endExpiredChildDocumentDecisions
 import evaka.core.dvv.DvvModificationsBatchRefreshService
+import evaka.core.employee.deactivateInactiveEmployees
+import evaka.core.employee.deleteNeverLoggedInSsnEmployees
 import evaka.core.invoicing.service.FinanceDecisionGenerator
 import evaka.core.invoicing.service.InvoiceGenerator
 import evaka.core.invoicing.service.NewCustomerIncomeNotification
@@ -39,11 +42,8 @@ import evaka.core.koski.KoskiUpdateService
 import evaka.core.messaging.upsertEmployeeMessageAccount
 import evaka.core.nekku.NekkuService
 import evaka.core.note.child.daily.deleteExpiredNotes
-import evaka.core.pis.cleanUpInactivePeople
-import evaka.core.pis.deactivateInactiveEmployees
-import evaka.core.pis.deleteExpiredEmailVerifications
-import evaka.core.pis.deleteNeverLoggedInSsnEmployees
-import evaka.core.pis.service.VtjSyncService
+import evaka.core.person.cleanUpInactivePeople
+import evaka.core.person.deleteExpiredEmailVerifications
 import evaka.core.reports.freezeVoucherValueReportRows
 import evaka.core.reservations.MissingHolidayReservationsReminders
 import evaka.core.reservations.MissingReservationsReminders
@@ -65,6 +65,8 @@ import evaka.core.shared.domain.EvakaClock
 import evaka.core.titania.cleanTitaniaErrors
 import evaka.core.varda.VardaUpdateService
 import evaka.core.varda.freezeVardaSync
+import evaka.core.vtj.VtjSyncService
+import evaka.core.vtj.updateMailingAddressesFromPeriods
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.opentelemetry.api.trace.Tracer
 import java.nio.file.Path
@@ -89,7 +91,11 @@ enum class ScheduledJob(
     ),
     SyncMissingVtjRelations(
         ScheduledJobs::syncMissingVtjRelations,
-        ScheduledJobSettings(enabled = false, schedule = JobSchedule.nightly()),
+        ScheduledJobSettings(enabled = true, schedule = JobSchedule.nightly()),
+    ),
+    UpdateMailingAddresses(
+        ScheduledJobs::updateMailingAddresses,
+        ScheduledJobSettings(enabled = true, schedule = JobSchedule.nightly()),
     ),
     EndAssistanceFactorsWhichBelongToPastPlacements(
         ScheduledJobs::endAssistanceFactorsWhichBelongToPastPlacements,
@@ -388,6 +394,11 @@ class ScheduledJobs(
         clock: EvakaClock,
     ) {
         db.transaction { tx -> tx.endAssistanceFactorsWhichBelongToPastPlacements(clock.today()) }
+    }
+
+    fun updateMailingAddresses(db: Database.Connection, clock: EvakaClock) {
+        val updated = db.transaction { tx -> tx.updateMailingAddressesFromPeriods(clock.today()) }
+        logger.info { "Updated the mailing address of $updated persons" }
     }
 
     fun endOutdatedAssistanceNeedVoucherValueCoefficients(
@@ -723,7 +734,10 @@ WHERE id IN (SELECT id FROM attendances_to_end)
                 activated
                     .map { it.employeeId }
                     .distinct()
-                    .forEach { tx.upsertEmployeeMessageAccount(it) }
+                    .forEach {
+                        tx.upsertEmployeeMessageAccount(it)
+                        planPersonalMobileDeviceCleanup(tx, asyncJobRunner, now, it)
+                    }
                 ended to activated
             }
 

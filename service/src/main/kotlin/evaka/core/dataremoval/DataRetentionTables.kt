@@ -32,9 +32,9 @@ val FINANCE_FREEZE_WITH_MARGIN: Period = FINANCE_FREEZE_PERIOD.plusMonths(1)
 
 private val oneMonth = Period.ofMonths(1)
 private val twoMonths = Period.ofMonths(2)
-private val sixMonths = Period.ofMonths(6)
 private val oneYear = Period.ofYears(1)
 private val fiveYears = Period.ofYears(5)
+private val sixYears = Period.ofYears(6)
 private val tenYears = Period.ofYears(10)
 
 private val lastPlacementEnd = GraphTableColumn("placement", "end_date")
@@ -42,6 +42,33 @@ private val lastPlacementEnd = GraphTableColumn("placement", "end_date")
 private val oneYearAfterLastPlacement = After(oneYear, lastPlacementEnd)
 private val fiveYearsAfterLastPlacement = After(fiveYears, lastPlacementEnd)
 private val tenYearsAfterLastPlacement = After(tenYears, lastPlacementEnd)
+
+// The rules of the tables that wait for archival, apart from that wait, for the overrides of the
+// municipalities that do not archive them
+
+val decisionRetentionBeforeArchival: ExpirationRule =
+    AllOf(
+        Coalesce(tenYearsAfterLastPlacement, After(Period.ZERO, decisionRetentionEnd)),
+        AnyOf(
+            Coalesce(
+                After(oneYear, OwnColumn("sent_date")),
+                After(oneYear, OwnColumn("created", TIMESTAMP_WITH_TIME_ZONE)),
+            ),
+            notWhileDecisionPending,
+        ),
+    )
+
+val childDocumentRetentionBeforeArchival: ExpirationRule =
+    Coalesce(
+        After(Period.ZERO, childDocumentRetentionEnd),
+        After(tenYears, OwnColumn("status_modified_at", TIMESTAMP_WITH_TIME_ZONE)),
+    )
+
+val voucherValueDecisionRetentionBeforeArchival: ExpirationRule =
+    Coalesce(tenYearsAfterLastPlacement, After(tenYears, OwnColumn("valid_to")))
+
+val feeDecisionRetentionBeforeArchival: ExpirationRule =
+    After(tenYears, feeDecisionChildrenPlacementOrValidityEnd)
 
 /**
  * The tables whose rows the algorithm deletes or waits for, and their expiration rules, with the
@@ -72,7 +99,7 @@ fun buildDataRetentionSchema(
                 auditIdType = DatabaseTable.Person::class,
                 expirationRule =
                     After(
-                        sixMonths,
+                        twoMonths,
                         GraphTableColumn("person", "created", TIMESTAMP_WITH_TIME_ZONE),
                     ),
                 safeForIntegrations = setOf(KOSKI, VARDA),
@@ -142,12 +169,17 @@ fun buildDataRetentionSchema(
                 auditIdType = DatabaseTable.Application::class,
                 expirationRule =
                     AllOf(
-                        Coalesce(tenYearsAfterLastPlacement, Always),
                         Coalesce(
-                            After(tenYears, OwnColumn("sentdate")),
-                            After(tenYears, OwnColumn("created_at", TIMESTAMP_WITH_TIME_ZONE)),
+                            tenYearsAfterLastPlacement,
+                            After(Period.ZERO, applicationRetentionEnd),
                         ),
-                        notWhileApplicationPending,
+                        AnyOf(
+                            Coalesce(
+                                After(oneYear, OwnColumn("sentdate")),
+                                After(oneYear, OwnColumn("created_at", TIMESTAMP_WITH_TIME_ZONE)),
+                            ),
+                            notWhileApplicationPending,
+                        ),
                     ),
                 safeForIntegrations = setOf(VARDA),
             ),
@@ -198,14 +230,7 @@ fun buildDataRetentionSchema(
                     listOf(primaryReference("application_id", referencedTable = "application")),
                 auditIdType = DatabaseTable.Decision::class,
                 expirationRule =
-                    AllOf(
-                        Coalesce(
-                            tenYearsAfterLastPlacement,
-                            After(tenYears, OwnColumn("sent_date")),
-                            Always,
-                        ),
-                        notWhileDecisionAwaitingArchival,
-                    ),
+                    AllOf(decisionRetentionBeforeArchival, notWhileDecisionAwaitingArchival),
                 safeForIntegrations = setOf(VARDA),
                 deletedWithParent = true,
                 asyncJobsPlannedOnDelete =
@@ -263,13 +288,7 @@ fun buildDataRetentionSchema(
                 auditIdType = DatabaseTable.ChildDocument::class,
                 expirationRule =
                     AllOf(
-                        Coalesce(
-                            After(Period.ZERO, childDocumentRetentionEnd),
-                            After(
-                                tenYears,
-                                OwnColumn("status_modified_at", TIMESTAMP_WITH_TIME_ZONE),
-                            ),
-                        ),
+                        childDocumentRetentionBeforeArchival,
                         notWhileChildDocumentAwaitingArchival,
                     ),
                 orphansToDelete =
@@ -384,7 +403,7 @@ fun buildDataRetentionSchema(
                 references = listOf(primaryReference("child_id", referencedTable = "child")),
                 auditIdType = DatabaseTable.ChildAttendance::class,
                 expirationRule =
-                    Coalesce(tenYearsAfterLastPlacement, After(tenYears, OwnColumn("date"))),
+                    Coalesce(fiveYearsAfterLastPlacement, After(fiveYears, OwnColumn("date"))),
             ),
             HandledTable(
                 name = "attendance_reservation",
@@ -392,7 +411,7 @@ fun buildDataRetentionSchema(
                 references = listOf(primaryReference("child_id", referencedTable = "child")),
                 auditIdType = DatabaseTable.AttendanceReservation::class,
                 expirationRule =
-                    Coalesce(tenYearsAfterLastPlacement, After(tenYears, OwnColumn("date"))),
+                    Coalesce(fiveYearsAfterLastPlacement, After(fiveYears, OwnColumn("date"))),
             ),
             HandledTable(
                 name = "daily_service_time",
@@ -570,7 +589,10 @@ fun buildDataRetentionSchema(
                     ),
                 auditIdType = DatabaseTable.ServiceApplication::class,
                 expirationRule =
-                    Coalesce(fiveYearsAfterLastPlacement, After(oneYear, OwnColumn("start_date"))),
+                    AllOf(
+                        After(fiveYears, OwnColumn("start_date")),
+                        notWhileFinanceDecisionsFromServiceApplicationStart,
+                    ),
             ),
             HandledTable(
                 name = "fee_alteration",
@@ -604,10 +626,7 @@ fun buildDataRetentionSchema(
                 auditIdType = DatabaseTable.VoucherValueDecision::class,
                 expirationRule =
                     AllOf(
-                        Coalesce(
-                            tenYearsAfterLastPlacement,
-                            After(tenYears, OwnColumn("valid_to")),
-                        ),
+                        voucherValueDecisionRetentionBeforeArchival,
                         notWhileVoucherValueDecisionAwaitingArchival,
                     ),
                 financeFreeze = After(FINANCE_FREEZE_WITH_MARGIN, OwnColumn("valid_to")),
@@ -618,6 +637,19 @@ fun buildDataRetentionSchema(
                             AsyncJob.DeleteVoucherValueDecisionPdf(it)
                         }
                     },
+            ),
+            HandledTable(
+                name = "voucher_value_report_decision",
+                handledBy = CHILD,
+                references =
+                    listOf(
+                        primaryReference("decision_id", referencedTable = "voucher_value_decision")
+                    ),
+                auditIdType = DatabaseTable.VoucherValueReportDecision::class,
+                expirationRule = Always,
+                // The report shows the months back to the finance freeze
+                financeFreeze = After(FINANCE_FREEZE_WITH_MARGIN, voucherValueReportRowMonthEnd),
+                deletedWithParent = true,
             ),
             HandledTable(
                 name = "fridge_child",
@@ -712,11 +744,8 @@ fun buildDataRetentionSchema(
                 auditIdType = DatabaseTable.Income::class,
                 expirationRule =
                     Coalesce(
-                        After(tenYears, OwnColumn("valid_to")),
-                        AllOf(
-                            After(tenYears, OwnColumn("valid_from")),
-                            Coalesce(After(tenYears, incomePersonLastFinanceDecisionEnd), Always),
-                        ),
+                        After(fiveYears, OwnColumn("valid_to")),
+                        After(sixYears, OwnColumn("valid_from")),
                     ),
                 financeFreeze =
                     Coalesce(
@@ -748,7 +777,7 @@ fun buildDataRetentionSchema(
                 auditIdType = DatabaseTable.FeeDecision::class,
                 expirationRule =
                     AllOf(
-                        After(tenYears, feeDecisionChildrenPlacementOrValidityEnd),
+                        feeDecisionRetentionBeforeArchival,
                         notWhileFeeDecisionAwaitingArchival,
                     ),
                 financeFreeze =
@@ -871,16 +900,6 @@ fun buildDataRetentionSchema(
                 name = "message_thread_children",
                 references = listOf(secondaryReference("child_id", referencedTable = "child")),
             ),
-            ExternalTable(
-                name = "voucher_value_report_decision",
-                references =
-                    listOf(
-                        secondaryReference(
-                            "decision_id",
-                            referencedTable = "voucher_value_decision",
-                        )
-                    ),
-            ),
         )
     val schema = SchemaDefinition(overrides.applyTo(tables))
     requireSafetyConditions(schema, valueDecisionCapacityFactorEnabled)
@@ -899,6 +918,17 @@ private fun requireSafetyConditions(
         require(table.deletedWithParent && schema.parentOf(table) == schema.child) {
             "$table holds the sync state of an integration, so it must be deleted with its parent ${schema.child}"
         }
+    }
+    val voucherValueReportRows =
+        requireNotNull(schema.tablesByName["voucher_value_report_decision"] as? HandledTable) {
+            "voucher_value_report_decision is not declared as a handled table"
+        }
+    require(
+        voucherValueReportRows.deletedWithParent &&
+            schema.parentOf(voucherValueReportRows)?.name == "voucher_value_decision" &&
+            !voucherValueReportRows.independentRows
+    ) {
+        "$voucherValueReportRows must be deleted with voucher_value_decision and be evaluated as a whole, so that the service voucher report loses all the rows of a child at once"
     }
     for (table in schema.handledTables) {
         // The sync state of each integration is deleted with the child row
@@ -931,17 +961,15 @@ private fun requireSafetyConditions(
     }
     // The finance thread removal finds the children of a thread through these tables and waits for
     // their placements. A connection deleted earlier would let the thread expire before them.
-    fun HandledTable.deletionBundleRoot(): HandledTable =
-        generateSequence(this) { if (it.deletedWithParent) schema.parentOf(it) else null }.last()
     for (name in FINANCE_CONNECTION_TABLES) {
         val table =
             requireNotNull(schema.tablesByName[name] as? HandledTable) {
                 "The finance thread removal reads $name, which is not declared as a handled table"
             }
-        val root = table.deletionBundleRoot()
+        val root = schema.deletionBundleRoot(table)
         require(
             schema.handledTables.any {
-                it.deletionBundleRoot() == root && it.waitsForFinanceThreads()
+                schema.deletionBundleRoot(it) == root && it.waitsForFinanceThreads()
             }
         ) {
             "The finance thread removal reads $table, so it must wait for the finance thread period after the placements of its children, directly or through a table it is deleted with"

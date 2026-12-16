@@ -29,7 +29,7 @@ dependencies {
         api("org.apache.commons:commons-text:1.15.0")
         api("org.apache.commons:commons-imaging:1.0.0-alpha6")
         api("org.apache.httpcomponents:httpclient:4.5.14")
-        api("org.apache.tika:tika-core:4.1.0")
+        api("org.apache.tika:tika-core:4.2.0")
         api("org.bouncycastle:bcpkix-jdk18on:1.86")
         api("org.bouncycastle:bcprov-jdk18on:1.86")
         api(libs.flyway.core)
@@ -62,7 +62,7 @@ dependencies {
     }
 
     api(platform("tools.jackson:jackson-bom:3.2.4"))
-    api(platform("com.squareup.okhttp3:okhttp-bom:5.5.0"))
+    api(platform("com.squareup.okhttp3:okhttp-bom:5.5.1"))
     api(platform("io.opentelemetry:opentelemetry-bom:1.67.0"))
     api(platform("io.netty:netty-bom:4.2.19.Final"))
     api(platform("org.apache.cxf:cxf-bom:4.2.4"))
@@ -70,5 +70,5 @@ dependencies {
     api(platform(libs.kotlin.bom))
     api(platform("org.junit:junit-bom:6.1.3"))
     api(platform(libs.spring.boot.dependencies))
-    api(platform("software.amazon.awssdk:bom:2.57.1"))
+    api(platform("software.amazon.awssdk:bom:2.57.4"))
 }

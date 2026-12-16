@@ -170,6 +170,7 @@ export const fi = {
       lastModified: 'Viimeksi muokattu',
       lastModifiedBy: (name: string) => `Muokkaaja: ${name}`,
       lastName: 'Sukunimi',
+      mailingAddress: 'Postiosoite',
       name: 'Nimi',
       ophPersonOid: 'OPH henkilö-OID',
       phone: 'Puhelinnumero',
@@ -177,6 +178,7 @@ export const fi = {
       postalCode: 'Postinumero',
       municipalityOfResidence: 'Kotikunta',
       range: 'Ajalle',
+      residentialAddress: 'Lähiosoite',
       socialSecurityNumber: 'Hetu',
       startDate: 'Alkaen',
       streetAddress: 'Katuosoite',
@@ -480,6 +482,7 @@ export const fi = {
       ALL: 'Kaikki'
     },
     searchPlaceholder: 'Haku nimellä, hetulla tai osoitteella',
+    searchPlaceholderWithoutAddress: 'Haku nimellä tai hetulla',
     basis: 'Huomiot',
     distinctions: 'Tarkennettu haku',
     secondaryTooltip: 'Valitse ensin toimipaikka'
@@ -526,7 +529,6 @@ export const fi = {
         'Väestorekisterissä oleva osoite on muuttunut / muuttumassa',
       futureAddress: 'Tuleva osoite',
       movingDate: 'Muuttopäivä',
-      nationality: 'Kansalaisuus',
       language: 'Kieli',
       phone: 'Puhelinnumero',
       email: 'Sähköposti',
@@ -1440,6 +1442,7 @@ export const fi = {
     searchByName: 'Etsi henkilötunnuksella tai nimellä',
     notFound: 'Henkilöä ei löydy',
     inputPlaceholder: 'Etsi nimellä, osoitteella tai henkilötunnuksella',
+    inputPlaceholderWithoutAddress: 'Etsi nimellä tai henkilötunnuksella',
     age: 'Ikä',
     address: 'Osoite',
     maxResultsFound: 'Rajaa hakua nähdäksesi muut tulokset',
@@ -3169,6 +3172,8 @@ export const fi = {
     searchTerms: 'Hakuehdot',
     freeTextPlaceholder:
       'Haku nimellä, hetulla, osoitteella tai maksupäätöksen numerolla',
+    freeTextPlaceholderWithoutAddress:
+      'Haku nimellä, hetulla tai maksupäätöksen numerolla',
     area: 'Alue',
     unit: 'Toimipaikka',
     financeDecisionHandler: 'Talouspäätösten käsittelijä',

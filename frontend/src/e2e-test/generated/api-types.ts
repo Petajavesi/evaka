@@ -83,7 +83,7 @@ import type { MobileDeviceId } from 'lib-common/generated/api-types/shared'
 import type { NekkuProductMealTime } from 'lib-common/generated/api-types/nekku'
 import type { NekkuProductMealType } from 'lib-common/generated/api-types/nekku'
 import type { NekkuSpecialDietType } from 'lib-common/generated/api-types/nekku'
-import type { NotificationCategory } from 'lib-common/generated/api-types/pis'
+import type { NotificationCategory } from 'lib-common/generated/api-types/person'
 import type { OfficialLanguage } from 'lib-common/generated/api-types/shared'
 import type { OtherAssistanceMeasureId } from 'lib-common/generated/api-types/shared'
 import type { OtherAssistanceMeasureType } from 'lib-common/generated/api-types/assistance'
@@ -884,8 +884,10 @@ export interface DevPerson {
   invoicingStreetAddress: string
   language: string | null
   lastName: string
+  mailingPostOffice: string
+  mailingPostalCode: string
+  mailingStreetAddress: string
   municipalityOfResidence: string
-  nationalities: string[]
   ophPersonOid: string | null
   phone: string
   postOffice: string

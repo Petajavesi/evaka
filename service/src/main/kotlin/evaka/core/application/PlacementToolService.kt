@@ -11,16 +11,15 @@ import evaka.core.daycare.PreschoolTerm
 import evaka.core.daycare.getDaycare
 import evaka.core.daycare.getPreschoolTerm
 import evaka.core.daycare.getPreschoolTerms
+import evaka.core.family.FridgeFamilyService
+import evaka.core.family.getParentships
 import evaka.core.identity.Ssn
 import evaka.core.identity.isValidSSN
-import evaka.core.pis.getDependantGuardians
-import evaka.core.pis.getParentships
-import evaka.core.pis.getPersonById
-import evaka.core.pis.getPersonBySSN
-import evaka.core.pis.service.FridgeFamilyService
-import evaka.core.pis.service.VtjSyncService
-import evaka.core.pis.service.getBlockedGuardians
-import evaka.core.pis.service.getChildGuardiansAndFosterParents
+import evaka.core.person.getBlockedGuardians
+import evaka.core.person.getChildGuardiansAndFosterParents
+import evaka.core.person.getDependantGuardians
+import evaka.core.person.getPersonById
+import evaka.core.person.getPersonBySSN
 import evaka.core.serviceneed.getServiceNeedOptions
 import evaka.core.shared.ChildId
 import evaka.core.shared.DaycareId
@@ -36,6 +35,7 @@ import evaka.core.shared.db.Database
 import evaka.core.shared.domain.DateRange
 import evaka.core.shared.domain.EvakaClock
 import evaka.core.shared.domain.NotFound
+import evaka.core.vtj.VtjSyncService
 import java.io.InputStream
 import java.time.LocalDate
 import java.util.UUID
@@ -220,29 +220,34 @@ WHERE application.type = 'PRESCHOOL'
         val desiredStatus = featureConfig.placementToolApplicationStatus
         val audit =
             AuditContext().add(data.childId).add(data.preschoolId).addMeta("status", desiredStatus)
+        val (guardianIds, guardianId) =
+            dbc.read { tx ->
+                if (tx.getPersonById(data.childId) == null) {
+                    throw Exception("No person found with id ${data.childId}")
+                }
+                val guardianIds =
+                    tx.getChildGuardiansAndFosterParents(data.childId, clock.today()) -
+                        tx.getBlockedGuardians(data.childId).toSet()
+                if (guardianIds.isEmpty()) {
+                    throw Exception("No guardians found for child ${data.childId}")
+                }
+                val guardianId =
+                    guardianIds.find { id ->
+                        id ==
+                            tx.getParentships(
+                                    headOfChildId = null,
+                                    childId = data.childId,
+                                    period = DateRange(clock.today(), null),
+                                )
+                                .firstOrNull()
+                                ?.headOfChildId
+                    } ?: guardianIds.first()
+                guardianIds to guardianId
+            }
+        audit.add(guardianIds)
+        // The application form lists the guardian's dependants as other children
+        vtjSyncService.syncDependantsForFamilySetup(dbc, user.evakaUserId, clock, guardianId)
         dbc.transaction { tx ->
-            if (tx.getPersonById(data.childId) == null) {
-                throw Exception("No person found with id ${data.childId}")
-            }
-            val guardianIds =
-                tx.getChildGuardiansAndFosterParents(data.childId, clock.today()) -
-                    tx.getBlockedGuardians(data.childId).toSet()
-            if (guardianIds.isEmpty()) {
-                throw Exception("No guardians found for child ${data.childId}")
-            }
-            audit.add(guardianIds)
-            val guardianId =
-                guardianIds.find { id ->
-                    id ==
-                        tx.getParentships(
-                                headOfChildId = null,
-                                childId = data.childId,
-                                period = DateRange(clock.today(), null),
-                            )
-                            .firstOrNull()
-                            ?.headOfChildId
-                } ?: guardianIds.first()
-
             val applicationId =
                 savePaperApplication(
                     tx,

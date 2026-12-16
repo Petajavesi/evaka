@@ -140,15 +140,9 @@ Null never reaches all of or any of: validation checks that such a rule is wrapp
 
 Under a not while rule a node is not expired while a condition holds for any of its rows. The condition is a query that takes the primary keys of the rows and returns those for which it holds.
 
-Child documents, placement decisions, fee decisions and voucher value decisions can be archived to an external system. Which rows are archived varies by municipality, and many do not archive yet. By default, these rows keep their node until they have been archived:
+Child documents, placement decisions, fee decisions and voucher value decisions can be archived to an external system. Which rows are archived varies by municipality, and many do not archive yet. By default, a row that may be archived keeps its node until it has been archived. A row deleted before it was archived cannot be archived anymore, so keeping it is the safe default. A municipality that archives fewer rows overrides the rules of those tables (section 1.7).
 
-- a placement decision that has been accepted or rejected, unless it is a club decision
-- a fee or voucher value decision that has been sent or annulled
-- a child document that is not a draft, if its template is archived externally
-
-A row deleted before it was archived cannot be archived anymore, so keeping it is the safe default. A municipality that archives fewer rows overrides the rules of those tables (section 1.7). Espoo, for example, archives only child documents.
-
-An application that is still open keeps its node too. The parentships and partnerships of a family are also kept while one of the children they affect has a pending application.
+The parentships and partnerships of a family are kept while one of the children they affect has a pending application (section 6.4).
 
 ### 2.4 Safe for integrations
 
@@ -188,6 +182,8 @@ A scheduled job plans these jobs every night at 02:00. The time is fixed so that
 
 The `person` column `data_retention_last_attempted_at` records when a job last started a run for the person. The scheduled job picks the persons whose last attempt is the oldest. Persons who were never attempted come first, and among them the earliest created ones. For now every planned run is a dry run.
 
+A dry run can also carry a mock time (`mockNow`), and the rules are then evaluated as of that time instead of now. Inserting such a job by hand shows what a run would remove in the future, for example ten years from now. A mock time is rejected in a real run. A run with a mock time does not record an attempt, so it does not postpone the person's next nightly run.
+
 Two environment variables control the planning:
 
 - `EVAKA_DATA_RETENTION_PERSONS_PER_NIGHT` is the number of persons planned each night. The default is 0, which plans nothing.
@@ -197,7 +193,7 @@ The timestamp is recorded in a transaction of its own before the run starts. A f
 
 ### 4.1 Processing one person
 
-One run goes through four steps. All of them run in one transaction. Evaluation is expected to be fast, so there is no need to load the data in a separate read-only transaction.
+One run goes through four steps. All of them run in one transaction. Evaluation is expected to be fast, so there is no need to load the data in a separate read-only transaction. A person linked to a duplicate is first skipped or unlinked (section 6.6).
 
 **Step 1: load the person's graph.** The *loader* starts from the person row. The `child` node is identified by the person id whether or not the child row exists. The tables are then loaded one at a time in root-first order along the primary references. A table's own rows are the rows whose primary reference column holds the id of a row already loaded from the referenced table. For every own node the loader reads:
 
@@ -282,7 +278,7 @@ A table that the graph only references, and that references nothing in it, is ou
 
 - Case processes and their history rows are left as orphans. At least the ones from the current year must stay, so that the sequence numbers are not reused.
 - A `child_document_decision` is deleted with its child document.
-- A `voucher_value_report_snapshot` is referenced by many decisions through its `voucher_value_report_decision` rows, an external table, and needs a job of its own (section 9.3).
+- A `voucher_value_report_snapshot` is left as an orphan when its report rows are deleted (section 6.5).
 - A `calendar_event` is left as an orphan.
 
 ### 5.3 Tables excluded by exception
@@ -293,7 +289,7 @@ A leaf table whose rows should simply be deleted with the rows they reference ca
 
 ### 5.4 The evaka_user row
 
-`evaka_user` reaches `person` through `citizen_id`, but it is excluded too. The database sets the column null when the person row is deleted, and the row lives on as the author of what the citizen created. Whether its name should then be anonymised is open (section 9.2). References to `evaka_user`, such as `created_by` columns, are therefore not declared.
+`evaka_user` reaches `person` through `citizen_id`, but it is excluded too. The database sets the column null when the person row is deleted, and the row lives on as the author of what the citizen created. Whether its name should then be anonymised is open (section 9.1). References to `evaka_user`, such as `created_by` columns, are therefore not declared.
 
 ### 5.5 Data in the child table
 
@@ -307,9 +303,9 @@ A thread that records children expires by their placements, so the placements mu
 
 The message removal deletes a thread about an application only after the application is gone, together with the application notes that copy the thread's messages. The thread does not hold the application: `message_thread.application_id` is an optional reference, which is cleared when the application is deleted. The notes are deleted with their parent application.
 
-A finance thread expires once the placements of the children connected to its recipients ended five years ago, and it has had no messages for five years. A recipient is connected to the children they are a guardian or a foster parent of, and to the children whose placements the finance freeze conditions of their parentships and partnerships wait for (section 6.4). The message removal finds the latter with the same queries as those conditions.
+A finance thread waits for the placements of the children connected to its recipients. A recipient is connected to the children they are a guardian or a foster parent of, and to the children whose placements the finance freeze conditions of their parentships and partnerships wait for (section 6.4). The message removal finds the latter with the same queries as those conditions.
 
-These rows are not held for the threads. Instead, each of them waits until the five years of the threads have passed the same placements. The period is written into the finance freeze conditions of `fridge_child` and `fridge_partner`, and into that of `placement` for `guardian` and `foster_parent`, which are deleted with their parent `child` and so with the placements. Overrides cannot remove it, since it is part of a safety condition (chapter 2). The construction checks this against a list of the tables that connect a recipient to the children, kept by hand next to the query that finds them. Deleting such a row therefore does not make a thread expire earlier.
+These rows are not held for the threads. Instead, each of them waits as long after the same placements as the threads do. The period, `FINANCE_THREAD_PLACEMENT_PERIOD`, is written into the finance freeze conditions of `fridge_child` and `fridge_partner`, and into that of `placement` for `guardian` and `foster_parent`, which are deleted with their parent `child` and so with the placements. Overrides cannot remove it, since it is part of a safety condition (chapter 2). The construction checks this against a list of the tables that connect a recipient to the children, kept by hand next to the query that finds them. Deleting such a row therefore does not make a thread expire earlier.
 
 The exception is a parentship or a partnership that itself ended longer ago than the finance freeze. It expires even if the children are still placed, and the finance thread of that former head of the family or partner then no longer waits for them. This is in line with the finance freeze, since no decisions are generated for the time of that parentship or partnership anymore.
 
@@ -331,7 +327,7 @@ Therefore the `child` node is part of every graph, identified by the person id, 
 
 ### 6.2 Partnerships
 
-A partnership is stored as two `fridge_partner` rows, one for each partner, which reference each other through a composite self-reference. Each row references its own person, so it is an own row of that partner's run. The table has `independentRows`, and the declared primary key of a row is the partnership id rather than its own id, so deleting it deletes both rows of the partnership at once, in whichever partner's run first finds the rule met. The other partner's run then finds no row. The rule reads only what the two rows share, the partnership's own dates and the placements and pending applications of the children of either partner, so both runs reach the same verdict. The self-reference is not declared, and the schema test lists it as the only composite foreign key.
+A partnership is stored as two `fridge_partner` rows, one for each partner, which reference each other through a composite self-reference. Each row references its own person, so it is an own row of that partner's run. The table has `independentRows`, and the declared primary key of a row is the partnership id rather than its own id, so deleting it deletes both rows of the partnership at once, in whichever partner's run first finds the rule met. The other partner's run then finds no row. The rule must read only what the two rows share, so that both runs reach the same verdict. The self-reference is not declared, and the schema test lists it as the only composite foreign key.
 
 ### 6.3 Replacement invoices
 
@@ -339,15 +335,41 @@ A replacement invoice references the invoice it replaced through `invoice.replac
 
 ### 6.4 Finance freeze
 
-Finance decisions are generated from the family and income data, the parentships, partnerships and incomes, placements and service needs, etc. The *finance freeze* limits how far back in time they are generated. They are never generated for days more than five years before today, not even retroactively. The freeze date moves forward every day.
+Finance decisions are generated from the family and income data, the parentships, partnerships and incomes, placements and service needs, etc. The *finance freeze* limits how far back in time they are generated. They are never generated for days further back than `FINANCE_FREEZE_PERIOD` from today, not even retroactively. The freeze date moves forward every day.
 
-A row expires only when no decision that can still be generated needs it. For most tables, the row's period must have ended longer ago than the freeze. A margin of one month is added to the freeze, so that data is deleted only after the generator no longer reads it. Parentships and partnerships usually stay in effect long after they matter, so they also expire once the placements of the children they affect ended longer ago than the freeze. A pending application of one of those children keeps them. A family with no placements and no pending application loses them at once. They are created again when they matter, from the next application or manually.
+A row expires only when no decision that can still be generated needs it. For most tables, the row's period must have ended longer ago than the freeze. A margin is added to the freeze, so that data is deleted only after the generator no longer reads it. Parentships and partnerships usually stay in effect long after they matter, so they also expire once the placements of the children they affect ended longer ago than the freeze. A pending application of one of those children keeps them. A family with no placements and no pending application loses them at once. They are created again when they matter, from the next application or manually.
 
-Every table the generators read declares the freeze as a safety condition (chapter 2), so that overriding its rule cannot break it. This holds even where a longer period such as ten years already outlasts the freeze. The condition is written like an expiration rule and validated the same way, since its dates and fallbacks vary by table. The list of those tables is kept by hand next to the freeze period. A table that is deleted with its parent may rely on the condition of the parent.
+Every table the generators read declares the freeze as a safety condition (chapter 2), so that overriding its rule cannot break it. This holds even where a longer period already outlasts the freeze. The condition is written like an expiration rule and validated the same way, since its dates and fallbacks vary by table. The list of those tables is kept by hand next to the freeze period. A table that is deleted with its parent may rely on the condition of the parent.
 
-The condition of `placement`, `fridge_child` and `fridge_partner` also waits for the placements that the finance threads wait for (section 5.6).
+The condition of `placement`, `fridge_child` and `fridge_partner` also waits for the placements that the finance threads wait for (section 5.6). The report rows of the service voucher report declare a condition too, which keeps the voucher value decisions while the report shows a month that holds their rows (section 6.5).
 
 The voucher value decision generator reads the assistance coefficients from `assistance_factor` when the municipality uses capacity factors, and from `assistance_need_voucher_coefficient` otherwise. The schema definition is therefore built for that setting, and only the table the generator reads waits for the freeze.
+
+### 6.5 Service voucher report
+
+The service voucher report of each month is frozen into one `voucher_value_report_snapshot` row and its `voucher_value_report_decision` rows. A report row is an amount paid to a unit for one month, and it names the voucher value decision it was paid for. The payments to the units are created from the latest frozen month.
+
+`voucher_value_report_decision` is handled by child and deleted with its parent `voucher_value_decision`. The voucher value decisions of a child are evaluated as a whole, so all the report rows of the child are deleted at once. The snapshot row holds no personal data, so it stays.
+
+The report corrects a past month of a child in two steps. It refunds the rows of the child's decisions for that month. Then it pays the amount computed from the decisions in effect now. Both steps only see the decisions that still exist. Once the decisions of a child are deleted, nothing is refunded or paid again for the child.
+
+Deleting the decisions of a child one by one would break this. A refund of one decision and an equal payment of another cancel out, so neither is stored. The rows of one decision then do not add up to what was paid for it. The construction therefore checks that the report rows are deleted with `voucher_value_decision`, and that they do not have independent rows. Then the decisions do not have them either (section 1.5).
+
+A frozen month loses the rows of deleted decisions. The report is therefore shown only from the month of the finance freeze date onwards, and older months are refused. A month that is shown must still have all of its rows. Besides its own amounts, a month holds corrections to earlier months, which may name decisions that ended years before. A report row therefore stays for the freeze and its margin after the end of the month that holds it. That is about a month longer than the month is shown. The report rows of a child are evaluated as a whole, so they all stay as long as the latest month that holds any of them. The decisions stay with them. This is the finance freeze condition of the report rows, so overrides cannot shorten it.
+
+A decision that no frozen month holds yet has no report rows, but its own conditions keep it meanwhile.
+
+### 6.6 Duplicate persons
+
+Some children have a duplicate. It is a second `person` row, whose `duplicate_of` references the original. The duplicate was a workaround that let a child have two placements at the same time, for example in preschool in one unit and in the connected daycare in another. Duplicates can no longer be created, and the link is always between two persons. A person with more than one link is refused, and its run fails.
+
+While the two are linked, eVaka treats them as the same child. For example, the page of the original lists the documents of the duplicate, and Koski leaves out the placements of the original and sends those of the duplicate. A run therefore skips a person who is linked, and nothing of either person is deleted.
+
+The link is cleared once the two are no longer in use, judged by their placements, their creation and their pending applications (`DuplicateLink.mayBeCleared`). The two are then separate persons, and each is processed by its own rules.
+
+Clearing the link brings the placements of the original back to Koski. It is therefore treated like deleting rows that Koski reads of both persons (section 3.3). Both must be safe for Koski, and the sync of each one that has been sent is frozen in the same transaction. Only the original strictly needs this, but then the handling does not depend on which of the two Koski leaves out. Varda does not read the link.
+
+The run clears the link before it deletes anything, and it plans a run for the other person right away. A dry run leaves the link as it is. It evaluates the person as if the link was cleared, since no rule reads it.
 
 ## 7. Validation
 
@@ -362,13 +384,14 @@ The schema definition is validated when it is constructed, with the overrides of
 - Every override names a handled table.
 - Every table an integration reads, and `child`, names that integration, and no other table names one.
 - The tables that hold the sync state of an integration are deleted with `child`.
+- The report rows of the service voucher report are deleted with `voucher_value_decision`, and do not have independent rows.
 - Every table the finance generators read waits for the finance freeze, or is deleted with a parent that does.
 - Every table that connects a recipient of a finance thread to children waits for the thread period after their placements, or is deleted together with a table that does.
 - Every table whose rule is `Always` is deleted with its parent or waits for the finance freeze.
 
 Integration tests then compare the schema definition against the database schema:
 
-- Every foreign key into a table whose rows are deleted here is declared as a reference, handled by the database with `ON DELETE CASCADE` or `SET NULL` (section 5.3), or refused. The only composite foreign key is the partnership self-reference (section 6.2), and the only other self-reference is the replacement invoice's (section 6.3).
+- Every foreign key into a table whose rows are deleted here is declared as a reference, handled by the database with `ON DELETE CASCADE` or `SET NULL` (section 5.3), or refused. Only `person.duplicate_of` is refused (section 6.6). The only composite foreign key is the partnership self-reference (section 6.2), and the only other self-references are the replacement invoice's (section 6.3) and `person.duplicate_of`.
 - Every declared reference is a real foreign key to the primary key column of the declared table, or to either `child` or `person` when declared to `child`, and its column is indexed.
 - The declared primary key of a table is unique in the database, as its real primary key or a unique constraint or index, alone or together with the primary reference to the target person, and its columns are uuids.
 - An orphan to delete is the only foreign key into its table and points at the orphan's declared primary key column, which is a uuid, from a unique column.
@@ -440,17 +463,9 @@ An integration test runs the algorithm with and without skipping and checks that
 
 ## 9. Things to figure out
 
-### 9.1 Duplicate persons
-
-`person.duplicate_of` references another person. It is a deprecated workaround feature and `NULL` in most cases, but some municipalities may have old data in it. A `person` row cannot be deleted while a duplicate row references it, and we may also need to combine their data when evaluating the expiration rules. Until that is decided, the algorithm refuses to process a person whose row is a duplicate of another, or that has duplicates: the job aborts before loading anything.
-
-### 9.2 Anonymising orphan evaka_user rows
+### 9.1 Anonymising orphan evaka_user rows
 
 Whether the `name` column of an orphaned `evaka_user` row should be anonymised, for example to "Poistettu kuntalainen", is an open question.
-
-### 9.3 Voucher value report snapshots
-
-The frozen monthly service voucher report is one `voucher_value_report_snapshot` row per month and its `voucher_value_report_decision` rows, each naming a voucher value decision. The algorithm waits for those rows before it deletes the decision but must not delete them (section 5.2), and nothing deletes them today. A job must delete each snapshot a set time after the month it covers, no longer than the ten years of the decisions themselves, or the decisions wait for the report. For the report rows to be deleted with their snapshot, `voucher_value_report_decision.voucher_value_report_snapshot_id` must become `ON DELETE CASCADE`; `decision_id` stays as it is, so that the rows keep holding the decision.
 
 ## 10. Existing issues to fix
 

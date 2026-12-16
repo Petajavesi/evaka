@@ -14,6 +14,7 @@ import evaka.core.shared.async.AsyncJobType
 import evaka.core.shared.async.removeUnclaimedJobs
 import evaka.core.shared.db.Database
 import evaka.core.shared.domain.EvakaClock
+import evaka.core.shared.domain.MockEvakaClock
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.Duration
 import java.util.UUID
@@ -28,7 +29,7 @@ class DataRetentionService(
     featureConfig: FeatureConfig,
     overrides: DataRetentionOverrides,
 ) {
-    private val schema =
+    val schema =
         buildDataRetentionSchema(featureConfig.valueDecisionCapacityFactorEnabled, overrides)
 
     init {
@@ -40,6 +41,7 @@ class DataRetentionService(
         clock: EvakaClock,
         msg: AsyncJob.DeleteExpiredPersonData,
     ) {
+        require(msg.dryRun || msg.mockNow == null) { "A mock time is only allowed in a dry run" }
         if (msg.skipIfStartedAfter != null && clock.now() > msg.skipIfStartedAfter) {
             // The rest of the night's jobs share the deadline, so they would be skipped too
             dbc.transaction {
@@ -50,11 +52,15 @@ class DataRetentionService(
             }
             return
         }
-        // Recorded in its own transaction so that a failed run counts as an attempt too
-        dbc.transaction { it.setDataRetentionLastAttemptedAt(msg.personId, clock.now()) }
+        // A run with a mock time does not tell whether the person's data is expired now, so it must
+        // not postpone the person's next nightly run
+        if (msg.mockNow == null) {
+            // Recorded in its own transaction so that a failed run counts as an attempt too
+            dbc.transaction { it.setDataRetentionLastAttemptedAt(msg.personId, clock.now()) }
+        }
         runDataRetention(
             dbc,
-            clock,
+            msg.mockNow?.let { MockEvakaClock(it) } ?: clock,
             asyncJobRunner,
             schema,
             msg.personId,
@@ -106,8 +112,16 @@ fun runDataRetention(
 ) {
     val started = TimeSource.Monotonic.markNow()
     val today = clock.today()
-    val deletionResult =
+    val (clearedLink, deletionResult) =
         dbc.transaction { tx ->
+            tx.lockDataRetention()
+            val duplicateLink = tx.getDuplicateLink(personId)
+            if (duplicateLink != null && !duplicateLink.mayBeCleared(today)) {
+                logger.info {
+                    "Data retention for person $personId skipped: it is still linked to its duplicate pair ${duplicateLink.otherThan(personId)}"
+                }
+                return@transaction null
+            }
             val graph = tx.loadPersonGraph(schema, personId, today, optimized)
             if (graph == null) {
                 logger.warn { "Data retention for person $personId: the person no longer exists" }
@@ -116,20 +130,51 @@ fun runDataRetention(
             val plan = graph.evaluate(today)
             if (dryRun) {
                 logger.info {
-                    "Dry run of data retention for person $personId: would ${plan.describe()}, evaluated in ${started.elapsedNow().inWholeMilliseconds} ms (${if (optimized) "optimized" else "not optimized"})"
+                    "Dry run of data retention for person $personId as of $today: would ${duplicateLink?.let { "clear the duplicate link to ${it.otherThan(personId)}, " }.orEmpty()}${plan.describe()}, evaluated in ${started.elapsedNow().inWholeMilliseconds} ms (${if (optimized) "optimized" else "not optimized"})"
                 }
                 null
             } else {
+                val childrenFrozenWithLink =
+                    duplicateLink
+                        ?.let { link ->
+                            // The other person no longer waits for this one
+                            asyncJobRunner.plan(
+                                tx,
+                                listOf(
+                                    AsyncJob.DeleteExpiredPersonData(
+                                        link.otherThan(personId),
+                                        dryRun = false,
+                                        optimized = optimized,
+                                    )
+                                ),
+                                retryCount = 3,
+                                runAt = clock.now(),
+                            )
+                            tx.clearDuplicateLink(link, clock.now())
+                        }
+                        .orEmpty()
                 asyncJobRunner.plan(tx, plan.asyncJobs, runAt = clock.now())
-                tx.executeDeletionPlan(plan, clock.now())
+                val result = tx.executeDeletionPlan(plan, clock.now())
+                Pair(
+                    duplicateLink,
+                    result.copy(
+                        childrenFrozenForKoski =
+                            childrenFrozenWithLink + result.childrenFrozenForKoski
+                    ),
+                )
             }
         } ?: return
 
     logger.info {
-        "Data retention for person $personId: deleted ${describeRowCounts(deletionResult.deletedRowCountsByTable)}, cleared ${describeRowCounts(deletionResult.clearedRowCountsByTable)}, froze ${describeFreezes(deletionResult.childrenFrozenForKoski, deletionResult.childrenFrozenForVarda)}, in ${started.elapsedNow().inWholeMilliseconds} ms (${if (optimized) "optimized" else "not optimized"})"
+        "Data retention for person $personId: ${clearedLink?.let { "cleared the duplicate link to ${it.otherThan(personId)}, " }.orEmpty()}deleted ${describeRowCounts(deletionResult.deletedRowCountsByTable)}, cleared ${describeRowCounts(deletionResult.clearedRowCountsByTable)}, froze ${describeFreezes(deletionResult.childrenFrozenForKoski, deletionResult.childrenFrozenForVarda)}, in ${started.elapsedNow().inWholeMilliseconds} ms (${if (optimized) "optimized" else "not optimized"})"
     }
 
     // Audit logs
+    if (clearedLink != null) {
+        AuditContext()
+            .add(listOf(clearedLink.duplicateId, clearedLink.originalId))
+            .log(Audit.DataRemovalDuplicateLinkCleared, clock)
+    }
     if (deletionResult.deletedRowsByTable.isNotEmpty()) {
         val audit =
             AuditContext()

@@ -124,6 +124,9 @@ SELECT
     head.street_address as head_street_address,
     head.postal_code as head_postal_code,
     head.post_office as head_post_office,
+    head.mailing_street_address as head_mailing_street_address,
+    head.mailing_postal_code as head_mailing_postal_code,
+    head.mailing_post_office as head_mailing_post_office,
     head.language as head_language,
     head.restricted_details_enabled as head_restricted_details_enabled,
     head.force_manual_fee_decisions as head_force_manual_fee_decisions,
@@ -135,6 +138,9 @@ SELECT
     partner.street_address as partner_street_address,
     partner.postal_code as partner_postal_code,
     partner.post_office as partner_post_office,
+    partner.mailing_street_address as partner_mailing_street_address,
+    partner.mailing_postal_code as partner_mailing_postal_code,
+    partner.mailing_post_office as partner_mailing_post_office,
     partner.restricted_details_enabled as partner_restricted_details_enabled,
     decision.approved_by_id,
     coalesce(approved_by.preferred_first_name, approved_by.first_name) as approved_by_first_name,
@@ -152,6 +158,9 @@ SELECT
                 'streetAddress', child.street_address,
                 'postalCode', child.postal_code,
                 'postOffice', child.post_office,
+                'mailingStreetAddress', child.mailing_street_address,
+                'mailingPostalCode', child.mailing_postal_code,
+                'mailingPostOffice', child.mailing_post_office,
                 'restrictedDetailsEnabled', child.restricted_details_enabled
             ),
             'placementType', part.placement_type,
@@ -393,6 +402,7 @@ fun Database.Read.searchFeeDecisions(
     searchByStartDate: Boolean = false,
     financeDecisionHandlerId: EmployeeId?,
     difference: Set<FeeDecisionDifference>,
+    matchAddresses: Boolean,
 ): PagedFeeDecisionSummaries {
     val now = clock.now()
     val today = now.toLocalDate()
@@ -412,7 +422,11 @@ fun Database.Read.searchFeeDecisions(
     val searchTextWithoutNumbers = searchTerms.replace(decisionNumberRegex, "")
 
     val freeTextPredicate =
-        freeTextSearchPredicate(listOf("head", "partner", "child"), searchTextWithoutNumbers)
+        freeTextSearchPredicate(
+            listOf("head", "partner", "child"),
+            searchTextWithoutNumbers,
+            matchAddresses,
+        )
 
     val withNullHours = distinctiveParams.contains(DistinctiveParams.UNCONFIRMED_HOURS)
     val havingExternalChildren = distinctiveParams.contains(DistinctiveParams.EXTERNAL_CHILD)

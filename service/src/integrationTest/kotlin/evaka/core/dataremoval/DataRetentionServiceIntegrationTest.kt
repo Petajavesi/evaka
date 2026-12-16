@@ -4,17 +4,28 @@
 
 package evaka.core.dataremoval
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import evaka.core.FullApplicationTest
+import evaka.core.application.ApplicationStatus
+import evaka.core.application.ApplicationType
+import evaka.core.application.persistence.club.Adult as ClubAdult
+import evaka.core.application.persistence.club.Apply as ClubApply
+import evaka.core.application.persistence.club.Child as ClubChild
+import evaka.core.application.persistence.club.ClubFormV0
 import evaka.core.childimages.insertChildImage
 import evaka.core.shared.PersonId
 import evaka.core.shared.async.AsyncJob
 import evaka.core.shared.async.AsyncJobRunner
+import evaka.core.shared.db.Database
 import evaka.core.shared.dev.DevCareArea
 import evaka.core.shared.dev.DevDaycare
 import evaka.core.shared.dev.DevPerson
 import evaka.core.shared.dev.DevPersonType
 import evaka.core.shared.dev.DevPlacement
 import evaka.core.shared.dev.insert
+import evaka.core.shared.dev.insertTestApplication
 import evaka.core.shared.domain.HelsinkiDateTime
 import evaka.core.shared.domain.MockEvakaClock
 import java.time.Duration
@@ -22,10 +33,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 
 class DataRetentionServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach = true) {
@@ -39,6 +53,21 @@ class DataRetentionServiceIntegrationTest : FullApplicationTest(resetDbBeforeEac
     private val daycare = DevDaycare(areaId = area.id)
     private val longGone = DevPerson(dateOfBirth = today.minusYears(15))
     private val recent = DevPerson(dateOfBirth = today.minusYears(5))
+
+    private val logAppender = ListAppender<ILoggingEvent>()
+    private val rootLogger = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+
+    @BeforeEach
+    fun startLogCapture() {
+        logAppender.start()
+        rootLogger.addAppender(logAppender)
+    }
+
+    @AfterEach
+    fun stopLogCapture() {
+        rootLogger.detachAppender(logAppender)
+        logAppender.stop()
+    }
 
     @BeforeEach
     fun setup() {
@@ -136,6 +165,45 @@ UNION ALL SELECT DISTINCT 'child_images' FROM child_images WHERE child_id = ${bi
     }
 
     @Test
+    fun `a dry run with a mock time evaluates the data as of that time`() {
+        val mockNow = clock.now().plusYears(15)
+        dataRetentionService.deleteExpiredPersonData(
+            db,
+            clock,
+            AsyncJob.DeleteExpiredPersonData(recent.id, dryRun = true, mockNow = mockNow),
+        )
+
+        // The data of the recent child is not yet expired today, but would be 15 years from now
+        val dryRunLog =
+            logAppender.list
+                .map { it.formattedMessage }
+                .single { it.startsWith("Dry run of data retention for person ${recent.id}") }
+        assertContains(dryRunLog, "as of ${mockNow.toLocalDate()}: would delete ")
+        assertContains(dryRunLog, "person (1 rows)")
+        assertEquals(setOf("person", "child", "placement"), remaining(recent.id))
+        assertEquals(0, asyncJobRunner.runPendingJobsSync(clock))
+        assertNull(lastAttemptedAt(recent.id))
+    }
+
+    @Test
+    fun `a mock time is not allowed in a real run`() {
+        assertFailsWith<IllegalArgumentException> {
+            dataRetentionService.deleteExpiredPersonData(
+                db,
+                clock,
+                AsyncJob.DeleteExpiredPersonData(
+                    longGone.id,
+                    dryRun = false,
+                    mockNow = clock.now().plusYears(15),
+                ),
+            )
+        }
+
+        assertEquals(setOf("person", "child", "placement", "child_images"), remaining(longGone.id))
+        assertNull(lastAttemptedAt(longGone.id))
+    }
+
+    @Test
     fun `the nightly runs are dry runs for the persons whose last attempt is the oldest`() {
         val attemptedLongAgo = DevPerson()
         db.transaction { tx ->
@@ -178,17 +246,157 @@ UNION ALL SELECT DISTINCT 'child_images' FROM child_images WHERE child_id = ${bi
 
     @Test
     fun `a failed run still records the attempt`() {
-        val duplicate = DevPerson(duplicateOf = recent.id)
-        db.transaction { tx -> tx.insert(duplicate, DevPersonType.ADULT) }
+        // Only one duplicate per person is supported
+        db.transaction { tx ->
+            repeat(2) { tx.insert(DevPerson(duplicateOf = recent.id), DevPersonType.CHILD) }
+        }
 
-        assertFailsWith<IllegalStateException> {
-            dataRetentionService.deleteExpiredPersonData(
-                db,
-                clock,
-                AsyncJob.DeleteExpiredPersonData(duplicate.id, dryRun = true),
+        val error =
+            assertFailsWith<IllegalStateException> {
+                dataRetentionService.deleteExpiredPersonData(
+                    db,
+                    clock,
+                    AsyncJob.DeleteExpiredPersonData(recent.id, dryRun = true),
+                )
+            }
+
+        assertContains(error.message!!, "is linked to several duplicates or originals")
+        assertEquals(clock.now(), lastAttemptedAt(recent.id))
+    }
+
+    private fun duplicateOf(id: PersonId): PersonId? = db.read { tx ->
+        tx.createQuery { sql("SELECT duplicate_of FROM person WHERE id = ${bind(id)}") }
+            .exactlyOne<PersonId?>()
+    }
+
+    private fun koskiFrozenAt(id: PersonId): HelsinkiDateTime? = db.read { tx ->
+        tx.createQuery {
+                sql("SELECT koski_data_first_removed_at FROM child WHERE id = ${bind(id)}")
+            }
+            .exactlyOne<HelsinkiDateTime?>()
+    }
+
+    private fun Database.Transaction.setCreated(id: PersonId, created: HelsinkiDateTime) {
+        execute { sql("UPDATE person SET created = ${bind(created)} WHERE id = ${bind(id)}") }
+    }
+
+    @Test
+    fun `a duplicate pair is skipped until neither has been placed for ten years, and then each is handled on its own`() {
+        val duplicate = DevPerson(dateOfBirth = longGone.dateOfBirth, duplicateOf = longGone.id)
+        val duplicatePlacementEnd = today.minus(DUPLICATE_LINK_PERIOD)
+        db.transaction { tx ->
+            tx.insert(duplicate, DevPersonType.CHILD)
+            tx.setCreated(duplicate.id, HelsinkiDateTime.of(today.minusYears(13), LocalTime.NOON))
+            tx.insert(
+                DevPlacement(
+                    childId = duplicate.id,
+                    unitId = daycare.id,
+                    startDate = duplicatePlacementEnd.minusYears(1),
+                    endDate = duplicatePlacementEnd,
+                )
             )
         }
 
-        assertEquals(clock.now(), lastAttemptedAt(duplicate.id))
+        realRun(longGone.id)
+        realRun(duplicate.id)
+        assertEquals(0, asyncJobRunner.runPendingJobsSync(clock))
+        assertEquals(longGone.id, duplicateOf(duplicate.id))
+        assertEquals(setOf("person", "child", "placement", "child_images"), remaining(longGone.id))
+        assertEquals(setOf("person", "child", "placement"), remaining(duplicate.id))
+
+        db.transaction { tx ->
+            tx.execute {
+                sql(
+                    "UPDATE placement SET end_date = end_date - 1 WHERE child_id = ${bind(duplicate.id)}"
+                )
+            }
+        }
+        realRun(longGone.id)
+        assertEquals(emptySet(), remaining(longGone.id))
+        // The run planned for the duplicate, and the image deletion
+        assertEquals(2, asyncJobRunner.runPendingJobsSync(clock))
+        assertEquals(emptySet(), remaining(duplicate.id))
+    }
+
+    @Test
+    fun `only a real run clears the link of a duplicate pair, and it freezes the Koski sync of both`() {
+        val duplicate = DevPerson(dateOfBirth = longGone.dateOfBirth, duplicateOf = longGone.id)
+        db.transaction { tx ->
+            tx.insert(duplicate, DevPersonType.CHILD)
+            tx.execute {
+                sql(
+                    """
+INSERT INTO koski_study_right (child_id, unit_id, type, payload, version, data_version)
+VALUES
+    (${bind(longGone.id)}, ${bind(daycare.id)}, 'PRESCHOOL', '{}', 0, 1),
+    (${bind(duplicate.id)}, ${bind(daycare.id)}, 'PRESCHOOL', '{}', 0, 1)
+"""
+                )
+            }
+        }
+
+        dataRetentionService.deleteExpiredPersonData(
+            db,
+            clock,
+            AsyncJob.DeleteExpiredPersonData(duplicate.id, dryRun = true),
+        )
+        assertEquals(longGone.id, duplicateOf(duplicate.id))
+        assertNull(koskiFrozenAt(longGone.id))
+        assertNull(koskiFrozenAt(duplicate.id))
+
+        realRun(duplicate.id)
+        assertNull(duplicateOf(duplicate.id))
+        assertEquals(clock.now(), koskiFrozenAt(longGone.id))
+        assertEquals(clock.now(), koskiFrozenAt(duplicate.id))
+    }
+
+    @Test
+    fun `a duplicate pair that was never placed is unlinked a month after the later of them was created, unless an application sent within a year is pending`() {
+        val guardian = DevPerson()
+        val original = DevPerson(dateOfBirth = today.minusYears(3))
+        val duplicate = DevPerson(dateOfBirth = original.dateOfBirth, duplicateOf = original.id)
+        val aMonthAgo = HelsinkiDateTime.of(today.minusMonths(1), LocalTime.NOON)
+        val applicationId = db.transaction { tx ->
+            tx.insert(guardian, DevPersonType.ADULT)
+            tx.insert(original, DevPersonType.CHILD)
+            tx.insert(duplicate, DevPersonType.CHILD)
+            tx.setCreated(original.id, aMonthAgo.minusMonths(6))
+            tx.setCreated(duplicate.id, aMonthAgo)
+            tx.insertTestApplication(
+                type = ApplicationType.CLUB,
+                status = ApplicationStatus.CANCELLED,
+                confidential = false,
+                guardianId = guardian.id,
+                childId = duplicate.id,
+                document =
+                    ClubFormV0(
+                        child = ClubChild(dateOfBirth = null),
+                        guardian = ClubAdult(),
+                        apply = ClubApply(preferredUnits = listOf(daycare.id)),
+                    ),
+            )
+        }
+
+        fun Database.Transaction.setApplicationSent(date: LocalDate) {
+            execute {
+                sql(
+                    "UPDATE application SET status = 'SENT', sentdate = ${bind(date)} WHERE id = ${bind(applicationId)}"
+                )
+            }
+        }
+
+        realRun(original.id)
+        assertEquals(original.id, duplicateOf(duplicate.id))
+
+        db.transaction { tx ->
+            tx.setCreated(duplicate.id, aMonthAgo.minusDays(1))
+            tx.setApplicationSent(today.minusYears(1))
+        }
+        realRun(original.id)
+        assertEquals(original.id, duplicateOf(duplicate.id))
+
+        db.transaction { tx -> tx.setApplicationSent(today.minusYears(1).minusDays(1)) }
+        realRun(original.id)
+        assertNull(duplicateOf(duplicate.id))
     }
 }

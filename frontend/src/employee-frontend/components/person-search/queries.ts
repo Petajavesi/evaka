@@ -6,10 +6,12 @@ import { Queries } from 'lib-common/query'
 
 import {
   createPerson,
-  getOrCreatePersonBySsn
-} from '../../generated/api-clients/pis'
+  getOrCreatePersonBySsn,
+  previewVtjPerson
+} from '../../generated/api-clients/person'
 
 const q = new Queries()
 
 export const getOrCreatePersonBySsnMutation = q.mutation(getOrCreatePersonBySsn)
 export const createPersonMutation = q.mutation(createPerson)
+export const previewVtjPersonMutation = q.mutation(previewVtjPerson)

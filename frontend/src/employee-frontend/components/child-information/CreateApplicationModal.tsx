@@ -10,8 +10,8 @@ import type {
   ApplicationType,
   PaperApplicationCreateRequest
 } from 'lib-common/generated/api-types/application'
-import type { CreatePersonBody } from 'lib-common/generated/api-types/pis'
-import type { PersonJSON } from 'lib-common/generated/api-types/pis'
+import type { CreatePersonBody } from 'lib-common/generated/api-types/person'
+import type { PersonJSON } from 'lib-common/generated/api-types/person'
 import type { PersonId } from 'lib-common/generated/api-types/shared'
 import LocalDate from 'lib-common/local-date'
 import { formatPersonName } from 'lib-common/names'
@@ -279,9 +279,11 @@ function CreateApplicationModal({
               <VtjPersonSearch
                 data-qa="select-search-from-vtj-guardian"
                 ageAtLeast={10}
-                excludePeople={[child.id]}
+                excludeSsns={
+                  child.socialSecurityNumber ? [child.socialSecurityNumber] : []
+                }
                 onResult={(res) =>
-                  setNewVtjPersonSsn(res?.socialSecurityNumber || undefined)
+                  setNewVtjPersonSsn(res?.socialSecurityNumber)
                 }
                 onFocus={() => setPersonType('VTJ')}
               />

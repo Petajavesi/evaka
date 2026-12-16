@@ -32,7 +32,7 @@ import evaka.core.invoicing.service.VoucherValueDecisionPdfData
 import evaka.core.invoicing.testDecision1
 import evaka.core.invoicing.testDecisionIncome
 import evaka.core.invoicing.testFeeThresholds
-import evaka.core.pis.service.PersonDTO
+import evaka.core.person.Person
 import evaka.core.placement.PlacementType
 import evaka.core.setting.SettingType
 import evaka.core.shared.ApplicationId
@@ -117,8 +117,8 @@ abstract class AbstractDecisionPdfGeneratorTest {
 
     protected open val decisionsWithoutReasonings: Set<DecisionType> = emptySet()
 
-    protected val child: PersonDTO =
-        PersonDTO(
+    protected val child: Person =
+        Person(
             testChild.id,
             null,
             Ssn.parse(testChild.ssn!!),
@@ -135,11 +135,14 @@ abstract class AbstractDecisionPdfGeneratorTest {
             "Kuusikallionrinne 26 A 4",
             "02270",
             "Espoo",
+            "Kuusikallionrinne 26 A 4",
+            "02270",
+            "Espoo",
             "",
             "",
         )
 
-    private val restrictedChild: PersonDTO
+    private val restrictedChild: Person
         get() = child.copy(restrictedDetailsEnabled = true)
 
     protected val manager: UnitManager =
@@ -452,6 +455,9 @@ private fun createValidFeeDecision(
                 postalCode = "00000",
                 postOffice = municipality.replaceFirstChar { it.uppercase() },
                 restrictedDetailsEnabled = false,
+                mailingStreetAddress = "Testikatu 1",
+                mailingPostalCode = "00000",
+                mailingPostOffice = municipality.replaceFirstChar { it.uppercase() },
             ),
         partner = samplePartner,
         partnerIsCodebtor = true,
@@ -522,6 +528,9 @@ private fun createValidVoucherValueDecision(
                 postalCode = "00000",
                 postOffice = municipality.replaceFirstChar { it.uppercase() },
                 restrictedDetailsEnabled = false,
+                mailingStreetAddress = "Testikatu 1",
+                mailingPostalCode = "00000",
+                mailingPostOffice = municipality.replaceFirstChar { it.uppercase() },
             ),
         partner = samplePartner,
         partnerIsCodebtor = true,

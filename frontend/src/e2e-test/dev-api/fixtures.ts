@@ -370,6 +370,9 @@ export class Fixture {
   static person(initial?: Partial<DevPerson>) {
     const id = uniqueLabel()
     const dateOfBirth = initial?.dateOfBirth ?? LocalDate.of(2020, 5, 5)
+    const streetAddress = initial?.streetAddress ?? `streetAddress_${id}`
+    const postalCode = initial?.postalCode ?? '02230'
+    const postOffice = initial?.postOffice ?? 'Espoo'
     const value: DevPerson = {
       id: randomId(),
       dateOfBirth,
@@ -381,16 +384,18 @@ export class Fixture {
       preferredName: '',
       lastName: `lastName_${id}`,
       language: null,
-      nationalities: [],
       phone: '123456789',
       backupPhone: '',
-      postalCode: '02230',
-      postOffice: 'Espoo',
+      postalCode,
+      postOffice,
       residenceCode: `residenceCode_${id}`,
       municipalityOfResidence: `municipalityOfResidence_${id}`,
       restrictedDetailsEnabled: false,
       restrictedDetailsEndDate: null,
-      streetAddress: `streetAddress_${id}`,
+      streetAddress,
+      mailingStreetAddress: streetAddress,
+      mailingPostalCode: postalCode,
+      mailingPostOffice: postOffice,
       duplicateOf: null,
       disabledEmailTypes: [],
       forceManualFeeDecisions: false,
@@ -441,7 +446,6 @@ export class Fixture {
               postOfficeSe: person.postalCode || ''
             },
             dateOfDeath: person.dateOfDeath?.formatIso() ?? null,
-            nationalities: [],
             nativeLanguage: null,
             residenceCode:
               person.residenceCode ??
@@ -504,7 +508,7 @@ export class Fixture {
   static family(value: Family) {
     return {
       ...value,
-      async save() {
+      async save(opts: { insertGuardianRows?: boolean } = {}) {
         for (const child of value.children) {
           await Fixture.person(child).saveChild({ updateMockVtj: true })
         }
@@ -514,6 +518,21 @@ export class Fixture {
         if (value.otherGuardian) {
           await Fixture.person(value.otherGuardian).saveAdult({
             updateMockVtjWithDependants: value.children
+          })
+        }
+        // Application and decision flows read the guardians only from the database, so the
+        // guardian rows that a VTJ sync would write are inserted here
+        if (opts.insertGuardianRows ?? true) {
+          const guardians = value.otherGuardian
+            ? [value.guardian, value.otherGuardian]
+            : [value.guardian]
+          await insertGuardians({
+            body: guardians.flatMap((guardian) =>
+              value.children.map((child) => ({
+                guardianId: guardian.id,
+                childId: child.id
+              }))
+            )
           })
         }
       }
@@ -2466,7 +2485,6 @@ export const testAdult = Fixture.person({
   streetAddress: 'Kamreerintie 1',
   postalCode: '00340',
   postOffice: 'Espoo',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: false,
   restrictedDetailsEndDate: null
 })
@@ -2484,7 +2502,6 @@ export const testChild = Fixture.person({
   streetAddress: testAdult.streetAddress,
   postalCode: testAdult.postalCode,
   postOffice: testAdult.postOffice,
-  nationalities: ['FI'],
   restrictedDetailsEnabled: false,
   restrictedDetailsEndDate: null
 })
@@ -2501,7 +2518,6 @@ export const testChild2 = Fixture.person({
   streetAddress: testAdult.streetAddress,
   postalCode: testAdult.postalCode,
   postOffice: testAdult.postOffice,
-  nationalities: ['FI'],
   restrictedDetailsEnabled: false,
   restrictedDetailsEndDate: null
 })
@@ -2518,7 +2534,6 @@ export const testChildRestricted = Fixture.person({
   streetAddress: '',
   postalCode: '',
   postOffice: '',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: true,
   restrictedDetailsEndDate: null
 })
@@ -2535,7 +2550,6 @@ export const testAdult2 = Fixture.person({
   streetAddress: 'Toistie 33',
   postalCode: '02230',
   postOffice: 'Espoo',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: false,
   restrictedDetailsEndDate: null
 })
@@ -2553,7 +2567,6 @@ export const testChildDeceased = Fixture.person({
   streetAddress: 'Aapiskatu 1',
   postalCode: '00340',
   postOffice: 'Espoo',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: false,
   restrictedDetailsEndDate: null
 })
@@ -2570,7 +2583,6 @@ export const testChildNoSsn = Fixture.person({
   streetAddress: 'Suosiellä 1',
   postalCode: '00340',
   postOffice: 'Espoo',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: false,
   restrictedDetailsEndDate: null
 })
@@ -2588,7 +2600,6 @@ const twoGuardiansGuardian1 = Fixture.person({
   postalCode: '02100',
   postOffice: 'Espoo',
   residenceCode: 'twoGuardiansSameAddressResidenceCode',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: false,
   restrictedDetailsEndDate: null
 })
@@ -2605,7 +2616,6 @@ const twoGuardiansGuardian2 = Fixture.person({
   postalCode: '02100',
   postOffice: 'Espoo',
   residenceCode: 'twoGuardiansSameAddressResidenceCode',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: false,
   restrictedDetailsEndDate: null
 })
@@ -2622,7 +2632,6 @@ const twoGuardiansChildren = [
     streetAddress: 'Kamreerintie 4',
     postalCode: '02100',
     postOffice: 'Espoo',
-    nationalities: ['FI'],
     restrictedDetailsEnabled: false,
     restrictedDetailsEndDate: null
   })
@@ -2683,7 +2692,6 @@ const restrictedDetailsGuardian = Fixture.person({
   streetAddress: '',
   postalCode: '',
   postOffice: '',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: true,
   restrictedDetailsEndDate: null
 })
@@ -2700,7 +2708,6 @@ const guardian2WithNoRestrictions = Fixture.person({
   streetAddress: 'Westendinkatu 3',
   postalCode: '02100',
   postOffice: 'Espoo',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: false,
   restrictedDetailsEndDate: null
 })
@@ -2737,7 +2744,6 @@ const deadGuardian = Fixture.person({
   streetAddress: 'Kamreerintie 4',
   postalCode: '02100',
   postOffice: 'Espoo',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: false,
   restrictedDetailsEndDate: null
 })
@@ -2770,7 +2776,6 @@ export const testChildZeroYearOld = Fixture.person({
   streetAddress: 'Kamreerintie 2',
   postalCode: '00370',
   postOffice: 'Espoo',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: false,
   restrictedDetailsEndDate: null
 })
@@ -2787,7 +2792,6 @@ export const testAdultRestricted = Fixture.person({
   streetAddress: '',
   postalCode: '',
   postOffice: '',
-  nationalities: ['FI'],
   restrictedDetailsEnabled: true,
   restrictedDetailsEndDate: null
 })
@@ -2837,7 +2841,6 @@ const applicationForm = (
         postOffice: child.postOffice ?? ''
       },
       futureAddress: null,
-      nationality: 'FI',
       language: 'fi',
       allergies: '',
       diet: '',

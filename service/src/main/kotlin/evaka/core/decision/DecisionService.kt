@@ -26,11 +26,10 @@ import evaka.core.emailclient.IEmailMessageProvider
 import evaka.core.pdfgen.Page
 import evaka.core.pdfgen.PdfGenerator
 import evaka.core.pdfgen.Template
-import evaka.core.pis.NotificationCategory
-import evaka.core.pis.getPersonById
-import evaka.core.pis.service.PersonDTO
-import evaka.core.pis.service.PersonService
-import evaka.core.pis.service.getChildGuardiansAndFosterParents
+import evaka.core.person.NotificationCategory
+import evaka.core.person.Person
+import evaka.core.person.getChildGuardiansAndFosterParents
+import evaka.core.person.getPersonById
 import evaka.core.s3.DocumentKey
 import evaka.core.s3.DocumentLocation
 import evaka.core.s3.DocumentService
@@ -67,7 +66,6 @@ val logger = KotlinLogging.logger {}
 
 @Service
 class DecisionService(
-    private val personService: PersonService,
     private val documentClient: DocumentService,
     private val templateProvider: ITemplateProvider,
     private val pdfGenerator: PdfGenerator,
@@ -183,7 +181,7 @@ class DecisionService(
         settings: Map<SettingType, String>,
         decision: Decision,
         application: ApplicationDetails,
-        child: PersonDTO,
+        child: Person,
         decisionLanguage: OfficialLanguage,
         unitManager: UnitManager,
         preschoolManager: UnitManager,
@@ -224,15 +222,6 @@ class DecisionService(
         val now = clock.now()
         val decision =
             tx.getDecision(decisionId) ?: throw NotFound("No decision with id: $decisionId")
-
-        // make sure VTJ guardians are up-to-date
-        val _ =
-            personService.getGuardians(
-                tx,
-                AuthenticatedUser.SystemInternalUser,
-                now,
-                decision.childId,
-            )
 
         val applicationId = decision.applicationId
         val application =
@@ -299,7 +288,7 @@ class DecisionService(
         tx: Database.Transaction,
         now: HelsinkiDateTime,
         decision: Decision,
-        guardian: PersonDTO,
+        guardian: Person,
         documentLocation: DocumentLocation,
         skipGuardianApproval: Boolean?,
     ) {
@@ -354,10 +343,6 @@ class DecisionService(
                 tx.fetchApplicationDetails(applicationId)
                     ?: throw NotFound("Application $applicationId was not found")
             val childId = application.childId
-
-            // make sure VTJ guardians are up-to-date
-            val _ =
-                personService.getGuardians(tx, AuthenticatedUser.SystemInternalUser, now, childId)
 
             val currentGuardians = tx.getChildGuardiansAndFosterParents(childId, today)
 
@@ -444,7 +429,7 @@ fun createDecisionPdf(
     pdfService: PdfGenerator,
     settings: Map<SettingType, String>,
     decision: Decision,
-    child: PersonDTO,
+    child: Person,
     isTransferApplication: Boolean,
     serviceNeed: ServiceNeed?,
     lang: OfficialLanguage,
@@ -477,7 +462,7 @@ internal fun generateDecisionPages(
     lang: OfficialLanguage,
     settings: Map<SettingType, String>,
     decision: Decision,
-    child: PersonDTO,
+    child: Person,
     unitManager: UnitManager,
     preschoolManager: UnitManager,
     isPartTimeDecision: Boolean,

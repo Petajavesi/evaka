@@ -21,8 +21,8 @@ import evaka.core.document.childdocument.DocumentContent
 import evaka.core.document.childdocument.DocumentStatus
 import evaka.core.document.childdocument.generateChildDocumentHtml
 import evaka.core.identity.Ssn
-import evaka.core.pis.service.PersonDTO
-import evaka.core.pis.service.createAddressPagePdf
+import evaka.core.person.Person
+import evaka.core.person.createAddressPagePdf
 import evaka.core.placement.PlacementType
 import evaka.core.shared.ChildDocumentId
 import evaka.core.shared.DocumentTemplateId
@@ -46,7 +46,7 @@ private val logger = KotlinLogging.logger {}
 private val testAdult = DevPerson(ssn = "010180-1232", dateOfBirth = LocalDate.of(1980, 1, 1))
 
 private val guardian =
-    PersonDTO(
+    Person(
         testAdult.id,
         null,
         Ssn.parse(testAdult.ssn!!),
@@ -60,6 +60,9 @@ private val guardian =
         null,
         testAdult.dateOfBirth,
         null,
+        "Kuusikallionrinne 26 A 4",
+        "02270",
+        "Espoo",
         "Kuusikallionrinne 26 A 4",
         "02270",
         "Espoo",

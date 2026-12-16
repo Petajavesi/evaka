@@ -13,7 +13,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.verify
 import evaka.core.identity.Ssn
 import evaka.core.shared.auth.AuthenticatedUser
-import evaka.core.vtjclient.service.persondetails.VtjClient
+import evaka.core.vtj.VtjClient
 import evaka.instance.tampere.AbstractTampereIntegrationTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -45,7 +45,7 @@ internal class VtjClientIntegrationTest : AbstractTampereIntegrationTest() {
                 )
             )
 
-        assertThat(person).returns("070644-937X", { it.socialSecurityNumber })
+        assertThat(person).returns("070644-937X", { it.ssn.value })
         verify(
             postRequestedFor(urlEqualTo("/mock/vtj"))
                 .withoutHeader("Authorization")

@@ -20,7 +20,7 @@ import type {
 } from 'lib-common/generated/api-types/application'
 import type { Attachment } from 'lib-common/generated/api-types/attachment'
 import type { PublicUnit } from 'lib-common/generated/api-types/daycare'
-import type { PersonJSON } from 'lib-common/generated/api-types/pis'
+import type { PersonJSON } from 'lib-common/generated/api-types/person'
 import type { PlacementType } from 'lib-common/generated/api-types/placement'
 import type { ServiceNeedOptionPublicInfo } from 'lib-common/generated/api-types/serviceneed'
 import type { AttachmentId } from 'lib-common/generated/api-types/shared'
@@ -928,8 +928,6 @@ export default React.memo(function ApplicationEditViewLegacy({
             </>
           )}
 
-          <Label>{i18n.application.person.nationality}</Label>
-          <span data-qa="child-nationality">{child.nationality}</span>
           <Label>{i18n.application.person.language}</Label>
           <span data-qa="child-language">{child.language}</span>
         </ListGrid>

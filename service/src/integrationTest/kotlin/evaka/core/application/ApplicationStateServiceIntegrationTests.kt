@@ -38,9 +38,8 @@ import evaka.core.decision.getDecisionsByApplication
 import evaka.core.decision.getSentDecisionsByApplication
 import evaka.core.decision.updateDecisionDrafts
 import evaka.core.emailclient.MockEmailClient
-import evaka.core.pis.getParentships
-import evaka.core.pis.getPersonById
-import evaka.core.pis.service.insertGuardian
+import evaka.core.family.getParentships
+import evaka.core.person.getPersonById
 import evaka.core.placement.PlacementPlan
 import evaka.core.placement.PlacementPlanConfirmationStatus
 import evaka.core.placement.PlacementPlanRejectReason
@@ -69,6 +68,7 @@ import evaka.core.shared.dev.DevCareArea
 import evaka.core.shared.dev.DevDaycare
 import evaka.core.shared.dev.DevEmployee
 import evaka.core.shared.dev.DevFridgePartner
+import evaka.core.shared.dev.DevGuardian
 import evaka.core.shared.dev.DevParentship
 import evaka.core.shared.dev.DevPerson
 import evaka.core.shared.dev.DevPersonType
@@ -87,7 +87,11 @@ import evaka.core.snPreschoolClub45
 import evaka.core.snPreschoolDaycare45
 import evaka.core.test.getDecisionRowById
 import evaka.core.toApplicationType
-import evaka.core.vtjclient.service.persondetails.MockVtjClient
+import evaka.core.vtj.AddressPeriodType
+import evaka.core.vtj.MailingAddressPeriod
+import evaka.core.vtj.MockVtjClient
+import evaka.core.vtj.MockVtjPerson
+import evaka.core.vtj.PersonAddress
 import evaka.core.webpush.ApplicationDecision
 import evaka.core.webpush.CitizenPushNotification
 import evaka.core.webpush.getPlannedCitizenPushNotifications
@@ -261,6 +265,11 @@ class ApplicationStateServiceIntegrationTests : FullApplicationTest(resetDbBefor
                 tx.insert(it, DevPersonType.ADULT)
             }
             listOf(child1, child2, child6, child7).forEach { tx.insert(it, DevPersonType.CHILD) }
+            tx.insert(DevGuardian(guardianId = adult1.id, childId = child1.id))
+            tx.insert(DevGuardian(guardianId = adult1.id, childId = child2.id))
+            tx.insert(DevGuardian(guardianId = adult2.id, childId = child1.id))
+            tx.insert(DevGuardian(guardianId = adult5.id, childId = child6.id))
+            tx.insert(DevGuardian(guardianId = adult6.id, childId = child6.id))
             tx.insert(preschoolTerm2020)
         }
         MockVtjClient.addPersons(adult1, adult2, adult5, adult6, child1, child2, child6)
@@ -1493,6 +1502,80 @@ class ApplicationStateServiceIntegrationTests : FullApplicationTest(resetDbBefor
         )
     }
 
+    @Test
+    fun `sendDecisionsWithoutProposal - decision is sent to the mailing address of the guardian`() {
+        val guardian =
+            DevPerson(
+                ssn = "010180-947M",
+                streetAddress = "Kotikatu 1",
+                postalCode = "02100",
+                postOffice = "Espoo",
+            )
+        val child =
+            DevPerson(
+                ssn = "100516A9486",
+                dateOfBirth = LocalDate.of(2016, 5, 10),
+                streetAddress = "Kotikatu 1",
+                postalCode = "02100",
+                postOffice = "Espoo",
+            )
+        MockVtjClient.addPersons(
+            MockVtjPerson.from(guardian)
+                .copy(
+                    mailingAddressPeriods =
+                        listOf(
+                            MailingAddressPeriod(
+                                AddressPeriodType.MAILING,
+                                DateRange(today, null),
+                                PersonAddress("PL 10", "02101", "Espoo"),
+                            )
+                        )
+                ),
+            MockVtjPerson.from(child),
+        )
+        MockVtjClient.addDependants(guardian, child)
+        db.transaction { tx ->
+            tx.insert(guardian, DevPersonType.ADULT)
+            tx.insert(child, DevPersonType.CHILD)
+            tx.insert(DevGuardian(guardianId = guardian.id, childId = child.id))
+            tx.insertApplication(
+                appliedType = PlacementType.PRESCHOOL,
+                guardian = guardian,
+                child = child,
+                applicationId = applicationId,
+                preferredStartDate = mainPeriod.start,
+            )
+            service.sendApplication(tx, serviceWorker, clock, AuditContext(), applicationId)
+            service.moveToWaitingPlacement(tx, serviceWorker, clock, AuditContext(), applicationId)
+            service.createPlacementPlan(
+                tx,
+                serviceWorker,
+                clock,
+                AuditContext(),
+                applicationId,
+                DaycarePlacementPlan(unitId = daycare.id, period = mainPeriod),
+            )
+        }
+
+        db.transaction { tx ->
+            service.sendDecisionsWithoutProposal(
+                tx,
+                serviceWorker,
+                clock,
+                AuditContext(),
+                applicationId,
+            )
+        }
+        asyncJobRunner.runPendingJobsSync(clock)
+
+        assertEquals(
+            listOf(Triple("PL 10", "02101", "Espoo")),
+            MockSfiMessagesClient.getMessages().map {
+                Triple(it.streetAddress, it.postalCode, it.postOffice)
+            },
+        )
+    }
+
     private fun sendDecisionsWithoutProposalTest(
         child: DevPerson,
         applier: DevPerson,
@@ -2234,8 +2317,6 @@ class ApplicationStateServiceIntegrationTests : FullApplicationTest(resetDbBefor
                     createdAt = clock.now(),
                 )
             )
-
-            tx.insertGuardian(adult2.id, child1.id)
 
             tx.insert(
                 DevParentship(

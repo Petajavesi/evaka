@@ -13,20 +13,21 @@ import evaka.core.attendance.OccupancyCoefficientUpsert
 import evaka.core.attendance.getOccupancyCoefficientForEmployeeInUnit
 import evaka.core.attendance.upsertOccupancyCoefficient
 import evaka.core.daycare.deactivatePersonalMessageAccountIfNeeded
+import evaka.core.daycare.planPersonalMobileDeviceCleanup
+import evaka.core.employee.Employee
+import evaka.core.employee.NewEmployee
+import evaka.core.employee.TemporaryEmployee
+import evaka.core.employee.TemporaryEmployeeResponse
+import evaka.core.employee.createEmployee
+import evaka.core.employee.getEmployee
+import evaka.core.employee.getEmployeeRoles
+import evaka.core.employee.getTemporaryEmployees
+import evaka.core.employee.updateEmployee
+import evaka.core.employee.updateEmployeeActive
+import evaka.core.employee.upsertPinCode
 import evaka.core.messaging.deactivateEmployeeMessageAccount
 import evaka.core.messaging.upsertEmployeeMessageAccount
 import evaka.core.pairing.deletePersonalDevices
-import evaka.core.pis.Employee
-import evaka.core.pis.NewEmployee
-import evaka.core.pis.TemporaryEmployee
-import evaka.core.pis.TemporaryEmployeeResponse
-import evaka.core.pis.createEmployee
-import evaka.core.pis.getEmployee
-import evaka.core.pis.getEmployeeRoles
-import evaka.core.pis.getTemporaryEmployees
-import evaka.core.pis.updateEmployee
-import evaka.core.pis.updateEmployeeActive
-import evaka.core.pis.upsertPinCode
 import evaka.core.shared.DaycareId
 import evaka.core.shared.EmployeeId
 import evaka.core.shared.GroupId
@@ -432,6 +433,7 @@ class UnitAclController(
                 audit.addMeta("replacedScheduled", replacedScheduled != null)
                 replacedScheduled?.let { audit.addMeta("scheduledStartDate", it.startDate) }
                 tx.insertDaycareAclRow(unitId, employeeId, update.role, update.endDate)
+                planPersonalMobileDeviceCleanup(tx, asyncJobRunner, clock.now(), employeeId)
                 tx.upsertEmployeeMessageAccount(employeeId)
                 update.groupIds?.let {
                     accessControl.requirePermissionFor(
@@ -793,12 +795,5 @@ fun removeDaycareAclForRole(
     tx.syncDaycareGroupAcl(unitId, employeeId, emptyList())
     tx.deleteDaycareAclRow(unitId, employeeId, role)
     deactivatePersonalMessageAccountIfNeeded(tx, employeeId)
-
-    // Delete personal mobile devices after a while, in case the employee is added back to this
-    // or some other unit
-    asyncJobRunner.plan(
-        tx,
-        listOf(AsyncJob.DeletePersonalDevicesIfNeeded(employeeId)),
-        runAt = now.plusHours(1),
-    )
+    planPersonalMobileDeviceCleanup(tx, asyncJobRunner, now, employeeId)
 }

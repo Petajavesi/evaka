@@ -174,6 +174,7 @@ export const sv: typeof fi = {
       lastModified: 'Senast redigerad',
       lastModifiedBy: (name: string) => `Redigerare: ${name}`,
       lastName: 'Efternamn',
+      mailingAddress: 'Postadress',
       name: 'Namn',
       ophPersonOid: 'UBS person-OID',
       phone: 'Telefonnummer',
@@ -181,6 +182,7 @@ export const sv: typeof fi = {
       postalCode: 'Postnummer',
       municipalityOfResidence: 'Hemkommun',
       range: 'För perioden',
+      residentialAddress: 'Bostadsadress',
       socialSecurityNumber: 'Personbeteckning',
       startDate: 'Från och med',
       streetAddress: 'Gatuadress',
@@ -483,6 +485,7 @@ export const sv: typeof fi = {
       ALL: 'Alla'
     },
     searchPlaceholder: 'Sök med namn, personbeteckning eller adress',
+    searchPlaceholderWithoutAddress: 'Sök med namn eller personbeteckning',
     basis: 'Observationer',
     distinctions: 'Preciserad sökning',
     secondaryTooltip: 'Välj först verksamhetsställe'
@@ -529,7 +532,6 @@ export const sv: typeof fi = {
         'Adressen i befolkningsregistret har ändrats / kommer att ändras',
       futureAddress: 'Kommande adress',
       movingDate: 'Flyttdatum',
-      nationality: 'Medborgarskap',
       language: 'Språk',
       phone: 'Telefonnummer',
       email: 'E-post',
@@ -1445,6 +1447,7 @@ export const sv: typeof fi = {
     searchByName: 'Sök med personbeteckning eller namn',
     notFound: 'Person hittades inte',
     inputPlaceholder: 'Sök med namn, adress eller personbeteckning',
+    inputPlaceholderWithoutAddress: 'Sök med namn eller personbeteckning',
     age: 'Ålder',
     address: 'Adress',
     maxResultsFound: 'Begränsa sökningen för att se övriga resultat',
@@ -3195,6 +3198,8 @@ export const sv: typeof fi = {
     searchTerms: 'Sökvillkor',
     freeTextPlaceholder:
       'Sök med namn, personbeteckning, adress eller avgiftsbeslutets nummer',
+    freeTextPlaceholderWithoutAddress:
+      'Sök med namn, personbeteckning eller avgiftsbeslutets nummer',
     area: 'Område',
     unit: 'Enhet',
     financeDecisionHandler: 'Handläggare av ekonomibeslut',

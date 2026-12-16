@@ -16,7 +16,7 @@ import java.util.UUID
  * ended, or after the document's last status change
  */
 val childDocumentRetentionEnd =
-    DateSource.Custom(mayReturnNoDate = true) { tx, ids ->
+    DateSource.Custom("the retention end the template defines", mayReturnNoDate = true) { tx, ids ->
         tx.createQuery {
                 sql(
                     """
@@ -71,6 +71,47 @@ WHERE id = ANY(${bind(ids)}) AND status IN ('ACCEPTED', 'REJECTED') AND type <> 
             .toSet<UUID>()
     }
 
+val notWhileDecisionPending =
+    NotWhile("the decision is pending") { tx, ids ->
+        tx.createQuery {
+                sql(
+                    """
+SELECT id
+FROM decision
+WHERE id = ANY(${bind(ids)}) AND status = 'PENDING'
+"""
+                )
+            }
+            .toSet<UUID>()
+    }
+
+/**
+ * A sent decision expires ten years after it was sent, and a draft a year after it was created.
+ * Evaluated per row, so that a draft does not shorten the retention of the sent decisions in the
+ * same node.
+ */
+val decisionRetentionEnd =
+    DateSource.Custom(
+        "ten years after sending, or a year after creation if never sent",
+        mayReturnNoDate = false,
+    ) { tx, ids ->
+        tx.createQuery {
+                sql(
+                    """
+SELECT
+  id,
+  CASE
+    WHEN sent_date IS NULL THEN ((created AT TIME ZONE 'Europe/Helsinki')::date + interval '1 year')::date
+    ELSE (sent_date + interval '10 years')::date
+  END AS date
+FROM decision
+WHERE id = ANY(${bind(ids)})
+"""
+                )
+            }
+            .toDatesById()
+    }
+
 /** A sent or annulled fee decision waits until it has been archived */
 val notWhileFeeDecisionAwaitingArchival =
     NotWhile("the fee decision awaits archival") { tx, ids ->
@@ -101,13 +142,31 @@ WHERE id = ANY(${bind(ids)}) AND status IN ('SENT', 'ANNULLED') AND archived_at 
             .toSet<UUID>()
     }
 
+val voucherValueReportRowMonthEnd =
+    DateSource.Custom(
+        "the end of the month whose frozen report holds the row",
+        mayReturnNoDate = false,
+    ) { tx, ids ->
+        tx.createQuery {
+                sql(
+                    """
+SELECT r.id, (make_date(s.year, s.month, 1) + interval '1 month' - interval '1 day')::date AS date
+FROM voucher_value_report_decision r
+JOIN voucher_value_report_snapshot s ON s.id = r.voucher_value_report_snapshot_id
+WHERE r.id = ANY(${bind(ids)})
+"""
+                )
+            }
+            .toDatesById()
+    }
+
 /**
  * A draft expires a year after it was created. A sent statement that a fee decision of its person
  * overlaps, other than an ignored one, expires ten years after its period, and a missing end date
  * counts as a year after the start. Any other sent statement expires a year after it was sent.
  */
 val incomeStatementRetentionEnd =
-    DateSource.Custom(mayReturnNoDate = false) { tx, ids ->
+    DateSource.Custom("the retention end of the statement", mayReturnNoDate = false) { tx, ids ->
         tx.createQuery {
                 sql(
                     """
@@ -184,7 +243,10 @@ WHERE fp.person_id = fc.head_of_child
  * partners on the days when the partnership, this parentship and the partner's parentship overlap
  */
 val fridgeChildRelevantPlacementEnd =
-    DateSource.Custom(mayReturnNoDate = true) { tx, ids ->
+    DateSource.Custom(
+        "the last placement end among the children the parentship affects",
+        mayReturnNoDate = true,
+    ) { tx, ids ->
         tx.createQuery {
                 sql(
                     """
@@ -232,7 +294,10 @@ WHERE fp.partnership_id = partnership.partnership_id
 
 /** The end of the last placement among the children of either partner during the partnership */
 val fridgePartnerRelevantPlacementEnd =
-    DateSource.Custom(mayReturnNoDate = true) { tx, ids ->
+    DateSource.Custom(
+        "the last placement end among the children the partnership affects",
+        mayReturnNoDate = true,
+    ) { tx, ids ->
         tx.createQuery {
                 sql(
                     """
@@ -314,11 +379,75 @@ WHERE id = ANY(${bind(ids)}) AND status = ANY(${bind(ApplicationStatus.pending)}
     }
 
 /**
+ * A sent application expires ten years after it was sent, and a draft after the same 60 days as the
+ * drafts that removeOldDrafts deletes. Evaluated per row, so that a draft does not shorten the
+ * retention of the sent applications in the same node.
+ */
+val applicationRetentionEnd =
+    DateSource.Custom(
+        "ten years after sending, or 60 days after creation if never sent",
+        mayReturnNoDate = false,
+    ) { tx, ids ->
+        tx.createQuery {
+                sql(
+                    """
+SELECT
+  id,
+  CASE
+    WHEN sentdate IS NULL THEN (created_at AT TIME ZONE 'Europe/Helsinki')::date + 60
+    ELSE (sentdate + interval '10 years')::date
+  END AS date
+FROM application
+WHERE id = ANY(${bind(ids)})
+"""
+                )
+            }
+            .toDatesById()
+    }
+
+/**
+ * The fee and voucher value decisions from the start of a service application onward may have been
+ * made from the service need it led to, so it is kept for as long as they are, to resolve
+ * complaints about them
+ */
+val notWhileFinanceDecisionsFromServiceApplicationStart =
+    NotWhile(
+        "a sent fee or voucher value decision of the child covers days from the application's start"
+    ) { tx, ids ->
+        tx.createQuery {
+                sql(
+                    """
+SELECT sa.id
+FROM service_application sa
+WHERE sa.id = ANY(${bind(ids)})
+AND (
+    EXISTS (
+        SELECT FROM fee_decision_child fdc
+        JOIN fee_decision fd ON fd.id = fdc.fee_decision_id
+        WHERE fdc.child_id = sa.child_id AND fd.status = 'SENT'
+        AND fd.valid_during && daterange(sa.start_date, NULL)
+    )
+    OR EXISTS (
+        SELECT FROM voucher_value_decision vvd
+        WHERE vvd.child_id = sa.child_id AND vvd.status = 'SENT'
+        AND daterange(vvd.valid_from, vvd.valid_to, '[]') && daterange(sa.start_date, NULL)
+    )
+)
+"""
+                )
+            }
+            .toSet<UUID>()
+    }
+
+/**
  * The end of the last placement among the children on the fee decision, or the end of the decision
  * when none of them has placements
  */
 val feeDecisionChildrenPlacementOrValidityEnd =
-    DateSource.Custom(mayReturnNoDate = false) { tx, ids ->
+    DateSource.Custom(
+        "the last placement end among the decision's children, or the decision's end",
+        mayReturnNoDate = false,
+    ) { tx, ids ->
         tx.createQuery {
                 sql(
                     """
@@ -339,7 +468,10 @@ GROUP BY fd.id
  * period when none of them has placements
  */
 val invoiceChildrenPlacementOrPeriodEnd =
-    DateSource.Custom(mayReturnNoDate = false) { tx, ids ->
+    DateSource.Custom(
+        "the last placement end among the invoice's children, or the invoice period's end",
+        mayReturnNoDate = false,
+    ) { tx, ids ->
         tx.createQuery {
                 sql(
                     """
@@ -360,7 +492,10 @@ GROUP BY i.id
  * period when the child has no placements
  */
 val invoiceCorrectionChildPlacementOrPeriodEnd =
-    DateSource.Custom(mayReturnNoDate = false) { tx, ids ->
+    DateSource.Custom(
+        "the last placement end of the correction's child, or the correction period's end",
+        mayReturnNoDate = false,
+    ) { tx, ids ->
         tx.createQuery {
                 sql(
                     """
@@ -380,7 +515,10 @@ GROUP BY ic.id
  * family, the partner or a child
  */
 val incomePersonLastFinanceDecisionEnd =
-    DateSource.Custom(mayReturnNoDate = true) { tx, ids ->
+    DateSource.Custom(
+        "the end of the latest finance decision naming the income's person",
+        mayReturnNoDate = true,
+    ) { tx, ids ->
         tx.createQuery {
                 sql(
                     """

@@ -11,7 +11,7 @@ import evaka.core.invoicing.testFeeThresholds
 import evaka.core.messaging.createServiceWorkerMessageAccount
 import evaka.core.messaging.getCitizenMessageAccount
 import evaka.core.messaging.getUnreadMessagesCountsCitizen
-import evaka.core.pis.getPersonBySSN
+import evaka.core.person.getPersonBySSN
 import evaka.core.placement.PlacementType
 import evaka.core.shared.AreaId
 import evaka.core.shared.ChildId
@@ -43,9 +43,9 @@ import evaka.core.shared.job.ScheduledJobs
 import evaka.core.shared.security.AccessControl
 import evaka.core.shared.security.Action
 import evaka.core.shared.security.PilotFeature
-import evaka.core.vtjclient.service.persondetails.MockVtjClient
-import evaka.core.vtjclient.service.persondetails.MockVtjDataset
-import evaka.core.vtjclient.service.persondetails.MockVtjPerson
+import evaka.core.vtj.MockVtjClient
+import evaka.core.vtj.MockVtjDataset
+import evaka.core.vtj.MockVtjPerson
 import java.math.BigDecimal
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
@@ -584,6 +584,48 @@ ${child.ssn!!};${unit.id}
             controller.validatePlacementToolApplications(dbInstance(), admin, clock, file)
         assertEquals(1, validationPost.count)
         assertEquals(1, validationPost.existing)
+    }
+
+    @Test
+    fun `other children come from VTJ when the child's guardians are synced but the guardian's dependants are not`() {
+        val sibling =
+            DevPerson(
+                dateOfBirth = LocalDate.of(2018, 3, 1),
+                ssn = "010318A925J",
+                firstName = "Rita",
+                lastName = "Doe",
+                streetAddress = adult.streetAddress,
+                postalCode = adult.postalCode,
+                postOffice = adult.postOffice,
+            )
+        MockVtjClient.addPersons(sibling)
+        MockVtjClient.addDependants(adult, sibling)
+        db.transaction { tx ->
+            tx.insert(adult, DevPersonType.ADULT)
+            tx.insert(child.copy(vtjGuardiansQueried = clock.now()), DevPersonType.CHILD)
+            tx.insert(DevGuardian(adult.id, child.id))
+            tx.insert(testFeeThresholds)
+        }
+        val file =
+            MockMultipartFile(
+                "test.csv",
+                """
+lapsen_id;esiopetusyksikon_id
+${child.ssn!!};${unit.id}
+        """
+                    .trimIndent()
+                    .toByteArray(StandardCharsets.UTF_8),
+            )
+
+        controller.createPlacementToolApplications(dbInstance(), admin, clock, file)
+        asyncJobRunner.runPendingJobsSync(clock)
+
+        val summary = db.read { it.fetchApplicationSummariesForGuardian(adult.id) }.single()
+        val application = db.read { it.fetchApplicationDetails(summary.applicationId) }
+        assertEquals(
+            listOf(PersonBasics(sibling.firstName, sibling.lastName, sibling.ssn)),
+            application?.form?.otherChildren,
+        )
     }
 
     @Test

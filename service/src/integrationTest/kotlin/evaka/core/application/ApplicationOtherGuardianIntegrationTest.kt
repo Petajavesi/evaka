@@ -12,8 +12,8 @@ import evaka.core.application.persistence.daycare.DaycareFormV0
 import evaka.core.clubTerm2023
 import evaka.core.daycare.CareType
 import evaka.core.decision.getDecisionsByApplication
-import evaka.core.pis.service.blockGuardian
-import evaka.core.pis.updateFosterParentRelationshipValidity
+import evaka.core.family.updateFosterParentRelationshipValidity
+import evaka.core.person.blockGuardian
 import evaka.core.sficlient.MockSfiMessagesClient
 import evaka.core.shared.ApplicationId
 import evaka.core.shared.DaycareId
@@ -26,6 +26,7 @@ import evaka.core.shared.dev.DevCareArea
 import evaka.core.shared.dev.DevDaycare
 import evaka.core.shared.dev.DevEmployee
 import evaka.core.shared.dev.DevFosterParent
+import evaka.core.shared.dev.DevGuardian
 import evaka.core.shared.dev.DevPerson
 import evaka.core.shared.dev.DevPersonType
 import evaka.core.shared.dev.insert
@@ -39,7 +40,7 @@ import evaka.core.shared.security.actionrule.AccessControlFilter
 import evaka.core.test.getApplicationStatus
 import evaka.core.toDaycareFormAdult
 import evaka.core.toDaycareFormChild
-import evaka.core.vtjclient.service.persondetails.MockVtjClient
+import evaka.core.vtj.MockVtjClient
 import java.time.Duration
 import java.time.LocalDate
 import java.util.UUID
@@ -101,6 +102,8 @@ class ApplicationOtherGuardianIntegrationTest : FullApplicationTest(resetDbBefor
             tx.insert(area)
             tx.insert(daycare)
             tx.insert(serviceWorker)
+            tx.insert(DevGuardian(guardianId = guardian.id, childId = child.id))
+            tx.insert(DevGuardian(guardianId = otherVtjGuardian.id, childId = child.id))
         }
         MockVtjClient.addPersons(guardian, child, otherVtjGuardian)
         MockVtjClient.addDependants(guardian, child)

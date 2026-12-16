@@ -34,8 +34,8 @@ import evaka.core.invoicing.domain.FinanceDecisionType
 import evaka.core.invoicing.domain.PersonBasic
 import evaka.core.invoicing.domain.PersonDetailed
 import evaka.core.invoicing.domain.UnitData
-import evaka.core.pis.NotificationCategory
-import evaka.core.pis.service.insertGuardian
+import evaka.core.person.NotificationCategory
+import evaka.core.person.insertGuardian
 import evaka.core.placement.PlacementType
 import evaka.core.sficlient.MockSfiMessagesClient
 import evaka.core.sficlient.SfiAsyncJobs
@@ -1280,12 +1280,23 @@ class FeeDecisionIntegrationTest : FullApplicationTest(resetDbBeforeEach = true)
                 SearchFeeDecisionRequest(
                     page = 0,
                     searchTerms = "${adult1.streetAddress} ${adult1.firstName.substring(0, 2)}",
-                )
+                ),
+                searchingUser = adminUser,
             )
 
         val expectedDecisions = testDecisions.filter { it.headOfFamilyId != adult3.id }
 
         assertEqualEnough(expectedDecisions.map(::toSummary), result.data)
+    }
+
+    @Test
+    fun `search does not match addresses for a user without address search permission`() {
+        db.transaction { tx -> tx.upsertFeeDecisions(testDecisions) }
+
+        val result =
+            searchDecisions(SearchFeeDecisionRequest(page = 0, searchTerms = adult1.streetAddress))
+
+        assertEqualEnough(listOf(), result.data)
     }
 
     @Test
@@ -2935,6 +2946,34 @@ class FeeDecisionIntegrationTest : FullApplicationTest(resetDbBeforeEach = true)
     }
 
     @Test
+    fun `decision is sent to the mailing address of the head of family`() {
+        val headOfFamily =
+            DevPerson(
+                dateOfBirth = LocalDate.of(1970, 1, 1),
+                ssn = "010170-9516",
+                streetAddress = "Kotikatu 1",
+                postalCode = "02100",
+                postOffice = "Espoo",
+                mailingStreetAddress = "PL 10",
+                mailingPostalCode = "02101",
+                mailingPostOffice = "Espoo",
+            )
+        db.transaction {
+            it.insert(headOfFamily, DevPersonType.ADULT)
+            it.insertGuardian(headOfFamily.id, child1.id)
+        }
+        createAndConfirmFeeDecisionsForFamily(headOfFamily, null, listOf(child1))
+        asyncJobRunner.runPendingJobsSync(RealEvakaClock())
+
+        assertEquals(
+            listOf(Triple("PL 10", "02101", "Espoo")),
+            MockSfiMessagesClient.getMessages().map {
+                Triple(it.streetAddress, it.postalCode, it.postOffice)
+            },
+        )
+    }
+
+    @Test
     fun `decision is not sent to a partner who is not a codebtor`() {
         db.transaction {
             it.insertGuardian(adult1.id, child1.id)
@@ -3092,8 +3131,16 @@ class FeeDecisionIntegrationTest : FullApplicationTest(resetDbBeforeEach = true)
         )
     }
 
-    private fun searchDecisions(body: SearchFeeDecisionRequest): PagedFeeDecisionSummaries {
-        return feeDecisionController.searchFeeDecisions(dbInstance(), user, RealEvakaClock(), body)
+    private fun searchDecisions(
+        body: SearchFeeDecisionRequest,
+        searchingUser: AuthenticatedUser.Employee = user,
+    ): PagedFeeDecisionSummaries {
+        return feeDecisionController.searchFeeDecisions(
+            dbInstance(),
+            searchingUser,
+            RealEvakaClock(),
+            body,
+        )
     }
 
     private fun getDecision(id: FeeDecisionId): FeeDecisionDetailed {
@@ -3229,6 +3276,9 @@ class FeeDecisionIntegrationTest : FullApplicationTest(resetDbBeforeEach = true)
             invoicingPostOffice = invoicingPostOffice,
             restrictedDetailsEnabled = restrictedDetailsEnabled,
             forceManualFeeDecisions = forceManualFeeDecisions,
+            mailingStreetAddress = mailingStreetAddress,
+            mailingPostalCode = mailingPostalCode,
+            mailingPostOffice = mailingPostOffice,
         )
 
     private fun DevEmployee.toEmployeeWithName() =
