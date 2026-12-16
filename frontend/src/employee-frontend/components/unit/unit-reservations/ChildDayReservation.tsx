@@ -20,10 +20,10 @@ import type {
   UnitDateInfo
 } from 'lib-common/generated/api-types/reservations'
 import type LocalDate from 'lib-common/local-date'
+import { colors } from 'lib-common/themes/evaka-theme'
 import Tooltip from 'lib-components/atoms/Tooltip'
 import { IconOnlyButton } from 'lib-components/atoms/buttons/IconOnlyButton'
-import { Light } from 'lib-components/typography'
-import { colors } from 'lib-customizations/common'
+import { Light, P } from 'lib-components/typography'
 import { faCircleEllipsis } from 'lib-icons'
 import { faExclamationTriangle } from 'lib-icons'
 
@@ -115,12 +115,19 @@ export default React.memo(function ChildDayReservation({
         ) : reservation && reservation.type === 'TIMES' ? (
           <ReservationTooltip
             tooltip={
-              reservation &&
-              i18n.unit.attendanceReservations.lastModified(
-                reservation.modifiedAt?.format() || '',
-                reservation.modifiedBy?.name || ''
-              )
+              <>
+                <P>
+                  {i18n.unit.attendanceReservations.lastModified(
+                    reservation.modifiedAt?.format() || '',
+                    reservation.modifiedBy?.name || ''
+                  )}
+                </P>
+                {reservation.staffCreated && (
+                  <P>{i18n.unit.attendanceReservations.createdByEmployee}</P>
+                )}
+              </>
             }
+            data-qa="reservation-tooltip"
           >
             <TimeCell
               data-qa="reservation-start"
@@ -144,7 +151,6 @@ export default React.memo(function ChildDayReservation({
                   />
                 </>
               )}
-              {reservation.staffCreated && '*'}
             </TimeCell>
           </ReservationTooltip>
         ) : reservationIndex === 0 ? (

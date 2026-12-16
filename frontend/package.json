@@ -25,12 +25,12 @@
     "@fortawesome/free-solid-svg-icons": "7.3.1",
     "@fortawesome/react-fontawesome": "3.5.0",
     "@react-spring/web": "10.1.2",
-    "@sentry/browser": "11.14.0",
-    "@sentry/react": "11.14.0",
-    "@tanstack/react-query": "5.108.0",
+    "@sentry/browser": "11.17.0",
+    "@sentry/react": "11.17.0",
+    "@tanstack/react-query": "5.108.4",
     "autosize": "6.0.1",
     "axios": "1.21.1",
-    "chart.js": "4.6.1",
+    "chart.js": "4.6.2",
     "chartjs-adapter-date-fns": "3.0.0",
     "chartjs-plugin-annotation": "3.1.0",
     "classnames": "2.5.1",
@@ -61,11 +61,11 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
-    "@sentry/vite-plugin": "11.14.0",
+    "@sentry/vite-plugin": "11.17.0",
     "@testing-library/dom": "10.4.2",
-    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.12",
+    "@testing-library/user-event": "14.6.13",
     "@types/autosize": "4.0.3",
     "@types/leaflet": "1.9.22",
     "@types/lodash": "4.17.27",
@@ -80,19 +80,19 @@
     "eslint-plugin-lodash": "8.1.0",
     "jsdom": "31.0.1",
     "make-error-cause": "2.3.0",
-    "oxfmt": "0.79.0",
-    "oxlint": "1.94.0",
-    "oxlint-tsgolint": "7.0.2007",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2008",
     "playwright": "1.65.1",
     "postcss": "8.5.33",
     "postcss-preset-env": "11.6.3",
-    "rollup": "4.68.5",
-    "terser": "5.51.2",
+    "rollup": "4.68.8",
+    "terser": "5.51.4",
     "ts-node": "10.9.2",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vite": "8.3.8",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "@fortawesome/pro-light-svg-icons": "7.2.0",
@@ -113,7 +113,7 @@
   "resolutions": {
     "@react-leaflet/core@npm:^3.0.0": "patch:@react-leaflet/core@npm%3A3.0.0#~/.yarn/patches/@react-leaflet-core-npm-3.0.0-4e3f2d62b5.patch",
     "postcss": "8.5.33",
-    "tar": "7.5.23"
+    "tar": "8.0.2"
   },
   "browserslist": [
     "Firefox ESR",
@@ -131,7 +131,7 @@
   "engines": {
     "node": ">= 22.12.0"
   },
-  "packageManager": "yarn@4.18.1",
+  "packageManager": "yarn@4.19.0",
   "postcss": {
     "plugins": {
       "postcss-preset-env": true

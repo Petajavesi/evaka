@@ -8,9 +8,9 @@ import styled from 'styled-components'
 
 import type { DayReservationStatisticsResult } from 'lib-common/generated/api-types/reservations'
 import LocalDate from 'lib-common/local-date'
+import { colors } from 'lib-common/themes/evaka-theme'
 import { FixedSpaceColumn } from 'lib-components/layout/flex-helpers'
 import { defaultMargins } from 'lib-components/white-space'
-import colors, { theme } from 'lib-customizations/common'
 import { faChevronDown, faChevronUp } from 'lib-icons'
 
 import { useTranslation } from '../common/i18n'
@@ -82,7 +82,7 @@ export default React.memo(function DayListItem({
             <span>
               <AccordionIcon
                 icon={isOpen ? faChevronUp : faChevronDown}
-                color={theme.colors.main.m2}
+                color={colors.main.m2}
               />
             </span>
           </ChevronBox>
@@ -112,7 +112,7 @@ const CountBox = styled(FixedSpaceColumn)`
 
 const AccordionIcon = styled(FontAwesomeIcon)`
   cursor: pointer;
-  color: ${theme.colors.main.m1};
+  color: ${colors.main.m1};
   padding-right: 1em;
 `
 

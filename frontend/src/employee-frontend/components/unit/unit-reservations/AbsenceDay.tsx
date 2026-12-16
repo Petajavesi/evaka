@@ -7,10 +7,10 @@ import styled from 'styled-components'
 
 import type { AbsenceCategory } from 'lib-common/generated/api-types/absence'
 import type { AbsenceTypeResponse } from 'lib-common/generated/api-types/reservations'
+import { absenceColors, absenceIcons } from 'lib-common/themes/evaka-theme'
 import RoundIcon from 'lib-components/atoms/RoundIcon'
 import Tooltip from 'lib-components/atoms/Tooltip'
 import { FixedSpaceRow } from 'lib-components/layout/flex-helpers'
-import { absenceColors, absenceIcons } from 'lib-customizations/common'
 
 import { useTranslation } from '../../../state/i18n'
 import { AbsencesTooltipContent } from '../../absences/UnitCalendarDayCellTooltip'
@@ -42,7 +42,7 @@ export default React.memo(function AbsenceDay({ absences }: Props) {
   const first = absences[0]
   if (first === undefined) return null
 
-  const { absenceType, staffCreated } = first.absence
+  const { absenceType } = first.absence
   return (
     <FixedSpaceRow $spacing="xs" $alignItems="center" data-qa="absence">
       <AbsenceTooltip
@@ -55,10 +55,7 @@ export default React.memo(function AbsenceDay({ absences }: Props) {
           color={absenceColors[absenceType]}
           size="m"
         />
-        <span>
-          {i18n.absences.absenceTypesShort[absenceType]}
-          {staffCreated && '*'}
-        </span>
+        <span>{i18n.absences.absenceTypesShort[absenceType]}</span>
       </AbsenceTooltip>
     </FixedSpaceRow>
   )

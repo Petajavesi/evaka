@@ -7,11 +7,12 @@ import classNames from 'classnames'
 import partition from 'lodash/partition'
 import sum from 'lodash/sum'
 import React, { useCallback, useContext, useMemo, useState } from 'react'
-import styled, { css, useTheme } from 'styled-components'
+import styled, { css } from 'styled-components'
 import { Link } from 'wouter'
 
 import { combine } from 'lib-common/api'
 import type { Action } from 'lib-common/generated/action'
+import { colors } from 'lib-common/themes/evaka-theme'
 import { ChipWrapper, SelectionChip } from 'lib-components/atoms/Chip'
 import { CityLogo } from 'lib-components/atoms/CityLogo' // Petäjävesi: kuntalogo ylätunnisteeseen (upstream-poikkeuslista)
 import { EvakaLogo, evakaLogoWidth } from 'lib-components/atoms/EvakaLogo'
@@ -27,7 +28,6 @@ import { isGroupMessageAccount } from 'lib-components/messages/types'
 import { fontWeights, NavLinkText } from 'lib-components/typography'
 import type { BaseProps } from 'lib-components/utils'
 import { defaultMargins } from 'lib-components/white-space'
-import colors from 'lib-customizations/common'
 import { featureFlags } from 'lib-customizations/employee'
 import type { Lang } from 'lib-customizations/employee'
 import {
@@ -110,19 +110,19 @@ const NavbarLink = styled(NavLink)`
 
   &.active {
     ${NavLinkWrapper} {
-      border-bottom: 4px solid ${(p) => p.theme.colors.main.m2};
+      border-bottom: 4px solid ${colors.main.m2};
     }
     ${NavLinkText} {
-      color: ${(p) => p.theme.colors.main.m2};
+      color: ${colors.main.m2};
       font-weight: ${fontWeights.bold};
     }
   }
   &:focus {
-    border-color: ${(p) => p.theme.colors.main.m3};
+    border-color: ${colors.main.m3};
   }
   :hover {
     ${NavLinkText} {
-      color: ${(p) => p.theme.colors.main.m2Hover};
+      color: ${colors.main.m2Hover};
     }
   }
 `
@@ -327,8 +327,6 @@ function HeaderContainer({
   children,
   className
 }: HeaderContainerProps) {
-  const theme = useTheme()
-
   return (
     <HeaderWrapper
       data-qa={dataQa}
@@ -337,7 +335,7 @@ function HeaderContainer({
     >
       <NavbarContainer>
         <LogoLink to="/">
-          <EvakaLogo color={theme.colors.main.m1} />
+          <EvakaLogo color={colors.main.m1} />
         </LogoLink>
         {children}
       </NavbarContainer>

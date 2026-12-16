@@ -6,9 +6,9 @@ import React from 'react'
 import styled from 'styled-components'
 
 import type { ChildServiceNeedInfo } from 'lib-common/generated/api-types/absence'
+import { additionalLegendItemColors } from 'lib-common/themes/evaka-theme'
 import Tooltip from 'lib-components/atoms/Tooltip'
 import { defaultMargins } from 'lib-components/white-space'
-import colors from 'lib-customizations/common'
 
 import { useTranslation } from '../../state/i18n'
 
@@ -45,7 +45,9 @@ export const ContractDaysIndicatorChip = React.memo(
           </TooltipDiv>
         ))}
       >
-        <OneLetterChip $color={colors.accents.a1greenDark}>S</OneLetterChip>
+        <OneLetterChip $color={additionalLegendItemColors.CONTRACT_DAYS}>
+          S
+        </OneLetterChip>
       </Tooltip>
     )
   }

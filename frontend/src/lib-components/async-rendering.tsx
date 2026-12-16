@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 import React, { useMemo } from 'react'
-import styled, { useTheme } from 'styled-components'
+import styled from 'styled-components'
 
 import type { Failure, Result } from 'lib-common/api'
+import { colors } from 'lib-common/themes/evaka-theme'
 import type { FailureMessage } from 'lib-components/atoms/state/ErrorSegment'
 import ErrorSegment from 'lib-components/atoms/state/ErrorSegment'
 import {
@@ -24,6 +25,7 @@ export interface UnwrapResultProps<T> {
   result: Result<T>
   loading?: () => React.ReactElement | null
   failure?: () => React.ReactElement | null
+  failureAction?: React.ReactNode
   children?: RenderResultFn<T>
 }
 
@@ -35,7 +37,6 @@ export interface FailureMessages {
 }
 
 function OfflineSegment({ title, info }: FailureMessage) {
-  const { colors } = useTheme()
   return (
     <ErrorSegment
       title={title}
@@ -53,12 +54,13 @@ function LoadingSegment({ network }: { network: FailureMessage }) {
 
 function FailureSegment({
   result,
-  messages
+  messages,
+  action
 }: {
   result: Failure<unknown>
   messages: FailureMessages
+  action?: React.ReactNode
 }) {
-  const { colors } = useTheme()
   const online = useIsOnline()
 
   if (!online) {
@@ -79,7 +81,7 @@ function FailureSegment({
     )
   }
 
-  return <ErrorSegment {...messages.generic} />
+  return <ErrorSegment {...messages.generic}>{action}</ErrorSegment>
 }
 
 export function makeHelpers(useFailureMessage: () => FailureMessages) {
@@ -87,6 +89,7 @@ export function makeHelpers(useFailureMessage: () => FailureMessages) {
     result,
     loading,
     failure,
+    failureAction,
     children
   }: UnwrapResultProps<T>) {
     const failureMessages = useFailureMessage()
@@ -108,7 +111,11 @@ export function makeHelpers(useFailureMessage: () => FailureMessages) {
         return failure ? (
           failure()
         ) : (
-          <FailureSegment result={result} messages={failureMessages} />
+          <FailureSegment
+            result={result}
+            messages={failureMessages}
+            action={failureAction}
+          />
         )
       }
 
@@ -117,7 +124,7 @@ export function makeHelpers(useFailureMessage: () => FailureMessages) {
       }
 
       return children(result.value, result.isReloading)
-    }, [failureMessages, result, loading, failure, children])
+    }, [failureMessages, result, loading, failure, failureAction, children])
   }
 
   interface RenderResultProps<T> {

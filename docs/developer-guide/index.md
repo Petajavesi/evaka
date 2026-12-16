@@ -8,12 +8,16 @@ SPDX-License-Identifier: LGPL-2.1-or-later
 
 This guide helps developers to discover and understand the custom frameworks, utilities, and conventions built into eVaka.
 
+The feature documents explain how a feature works across the frontend, the service and the database, and why. Before you change a feature, check whether it has a document under [Features](#features). The functional rules for product owners and admins are in the [eVaka wiki](https://github.com/espoon-voltti/evaka/wiki); the feature documents link to it instead of repeating it.
+
 ## Cross-Cutting Concerns
 
 - **[Design Philosophy](design-philosophy.md)** - Core principles guiding technical decisions
 - **[Date & Time Utilities](date-time-utilities.md)** - Date, time, and range types with cross-platform serialization
 - **[Range-Based Collections](range-based-collections.md)** - DateSet, DateMap, and other range-keyed data structures
 - **[Code Generation](codegen.md)** - Generating front-end types from back-end code.
+- **[Preview Environments](preview-environments.md)** - A running environment for a pull request, by adding the `preview` label
+- **[Review Guide](review-guide.md)** - What code reviewers check in each review aspect, and which guides they read
 
 ## Frontend
 
@@ -34,3 +38,7 @@ This guide helps developers to discover and understand the custom frameworks, ut
 - **[Security Events](service/security-events.md)** - When an audit event is a security event, and at what level
 - **[Async & Scheduled Jobs](service/async-jobs.md)** - Background task execution
 - **[MCP Server](mcp-server.md)** - AI-assistant test data generation in non-production environments
+
+## Features
+
+- **[Finance Decisions](features/finance-decisions.md)** - Generating fee and voucher value decisions, resolving conflicts between them, and how invoices build on them

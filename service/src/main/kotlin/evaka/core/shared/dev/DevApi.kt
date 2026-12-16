@@ -1917,6 +1917,14 @@ data class DevChildAttendance(
     val departed: LocalTime?,
     val modifiedAt: HelsinkiDateTime = HelsinkiDateTime.now(),
     val modifiedBy: EvakaUserId = AuthenticatedUser.SystemInternalUser.evakaUserId,
+    val arrivedAddedAt: HelsinkiDateTime? = null,
+    val arrivedAddedBy: EvakaUserId? = null,
+    val arrivedModifiedAt: HelsinkiDateTime? = null,
+    val arrivedModifiedBy: EvakaUserId? = null,
+    val departedAddedAt: HelsinkiDateTime? = null,
+    val departedAddedBy: EvakaUserId? = null,
+    val departedModifiedAt: HelsinkiDateTime? = null,
+    val departedModifiedBy: EvakaUserId? = null,
 )
 
 data class DevAssistanceAction(
@@ -1988,6 +1996,7 @@ data class DevPerson(
     val mailingPostOffice: String = postOffice,
     val residenceCode: String = "",
     val municipalityOfResidence: String = "",
+    val municipalityOfResidenceCode: String? = null,
     val restrictedDetailsEnabled: Boolean = false,
     val restrictedDetailsEndDate: LocalDate? = null,
     val invoiceRecipientName: String = "",
@@ -2025,6 +2034,7 @@ data class DevPerson(
             mailingPostOffice = this.mailingPostOffice,
             residenceCode = this.residenceCode,
             municipalityOfResidence = this.municipalityOfResidence,
+            municipalityOfResidenceCode = this.municipalityOfResidenceCode,
             restrictedDetailsEnabled = this.restrictedDetailsEnabled,
             restrictedDetailsEndDate = this.restrictedDetailsEndDate,
             invoicingStreetAddress = this.invoicingStreetAddress,

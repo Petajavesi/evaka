@@ -28,6 +28,7 @@ import type { ChildBasics } from 'lib-common/generated/api-types/placement'
 import type { DaycareId, GroupId } from 'lib-common/generated/api-types/shared'
 import LocalDate from 'lib-common/local-date'
 import { useMutationResult, useQueryResult } from 'lib-common/query'
+import { colors } from 'lib-common/themes/evaka-theme'
 import type { UUID } from 'lib-common/types'
 import { scrollRefIntoView } from 'lib-common/utils/scrolling'
 import { StaticChip } from 'lib-components/atoms/Chip'
@@ -42,7 +43,6 @@ import ExpandingInfo from 'lib-components/molecules/ExpandingInfo'
 import InfoModal from 'lib-components/molecules/modals/InfoModal'
 import { H2, H3, Label } from 'lib-components/typography'
 import { Gap } from 'lib-components/white-space'
-import { theme } from 'lib-customizations/common'
 import { faPen, faQuestion, faTrash } from 'lib-icons'
 
 import { useTranslation } from '../../../../state/i18n'
@@ -116,8 +116,8 @@ const SurveyStatusChip = React.memo(function SurveyStatusChip({
   const { i18n } = useTranslation()
   const t = i18n.unit.calendar.events.discussionReservation
   const statusColor = {
-    SENT: theme.colors.accents.a3emerald,
-    ENDED: theme.colors.grayscale.g15
+    SENT: colors.accents.a3emerald,
+    ENDED: colors.grayscale.g15
   }
   return (
     <StaticChip $fitContent $color={statusColor[status]}>

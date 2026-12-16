@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 [versions]
-dd-java-agent = "1.69.0"
-flyingsaucer = "10.7.0"
-flyway = "13.12.2"
+dd-java-agent = "1.69.1"
+flyingsaucer = "10.8.0"
+flyway = "13.13.0"
 java = "25"
 kotlin = "2.4.21"
 ktfmt = "0.28.0"
@@ -13,7 +13,7 @@ ktlint = "1.8.0"
 ktlint-gradle = "14.2.0"
 ktlint-kotlin = "2.4.10"
 mockito = "5.24.0"
-spring-boot = "4.1.2"
+spring-boot = "4.2.0"
 
 [libraries]
 dd-java-agent = { module = "com.datadoghq:dd-java-agent", version.ref = "dd-java-agent" }

@@ -12,6 +12,7 @@ import type { Child } from 'lib-common/generated/api-types/reservations'
 import type { DaycareId } from 'lib-common/generated/api-types/shared'
 import type LocalDate from 'lib-common/local-date'
 import { useQueryResult } from 'lib-common/query'
+import { colors } from 'lib-common/themes/evaka-theme'
 import type { UUID } from 'lib-common/types'
 import { IconOnlyButton } from 'lib-components/atoms/buttons/IconOnlyButton'
 import {
@@ -20,7 +21,6 @@ import {
 } from 'lib-components/layout/flex-helpers'
 import LabelValueList from 'lib-components/molecules/LabelValueList'
 import { fontWeights, Label } from 'lib-components/typography'
-import colors from 'lib-customizations/common'
 import { featureFlags } from 'lib-customizations/employee'
 import { faChevronDown, faChevronUp } from 'lib-icons'
 
@@ -50,12 +50,6 @@ const Time = styled.span`
 const AttendanceTime = styled(Time)`
   font-weight: ${fontWeights.semibold};
   background: ${colors.grayscale.g4};
-`
-
-const Footnote = styled.div`
-  color: ${colors.grayscale.g70};
-  font-size: 14px;
-  margin-top: -24px;
 `
 
 interface Props {
@@ -188,9 +182,6 @@ export default React.memo(function UnitAttendanceReservationsView({
               selectedDate={selectedDate}
               selectedGroup={selectedGroup}
             />
-            <Footnote data-qa="created-by-employee-footnote">
-              {i18n.unit.attendanceReservations.createdByEmployee}
-            </Footnote>
             <div>
               <FixedSpaceRow $alignItems="center">
                 <Label id="legend-title-label">

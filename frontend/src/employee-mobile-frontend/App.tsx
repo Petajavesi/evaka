@@ -4,7 +4,6 @@
 
 import { ErrorBoundary } from '@sentry/react'
 import { useContext, useEffect, useMemo } from 'react'
-import { ThemeProvider } from 'styled-components'
 import { Router, Route, Redirect, useLocation, Switch } from 'wouter'
 
 import type { ChildId, DaycareId } from 'lib-common/generated/api-types/shared'
@@ -20,7 +19,6 @@ import {
 } from 'lib-components/Notifications'
 import { EnvironmentLabel } from 'lib-components/atoms/EnvironmentLabel'
 import ErrorPage from 'lib-components/molecules/ErrorPage'
-import { theme } from 'lib-customizations/common'
 import { featureFlags } from 'lib-customizations/employeeMobile'
 
 import RequireAuth from './RequireAuth'
@@ -76,52 +74,50 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <I18nContextProvider>
-        <ThemeProvider theme={theme}>
-          <ErrorBoundary
-            fallback={() => (
-              <ErrorPage basePath="/employee/mobile" labels={i18n.errorPage} />
-            )}
-          >
-            <UserContextProvider>
-              <ServiceWorkerContextProvider>
-                <NotificationsContextProvider>
-                  <NotificationsWrapper />
-                  <RememberContextProvider>
-                    <Router base="/employee/mobile">
-                      <Switch>
-                        <Route path="/landing">
-                          <MobileLander />
-                        </Route>
-                        <Route path="/pairing">
-                          <PairingWizard />
-                        </Route>
-                        <Route path="/units">
-                          <RequireAuth>
-                            <UnitList />
-                          </RequireAuth>
-                        </Route>
-                        <Route path="/units/:unitId" nest>
-                          <RequireAuth>
-                            <UnitRouter />
-                          </RequireAuth>
-                        </Route>
-                        <Route>
-                          <Redirect replace to="/landing" />
-                        </Route>
-                      </Switch>
-                      {!!featureFlags.environmentLabel && (
-                        <EnvironmentLabel>
-                          {featureFlags.environmentLabel}
-                        </EnvironmentLabel>
-                      )}
-                    </Router>
-                    <div id="datepicker-container" />
-                  </RememberContextProvider>
-                </NotificationsContextProvider>
-              </ServiceWorkerContextProvider>
-            </UserContextProvider>
-          </ErrorBoundary>
-        </ThemeProvider>
+        <ErrorBoundary
+          fallback={() => (
+            <ErrorPage basePath="/employee/mobile" labels={i18n.errorPage} />
+          )}
+        >
+          <UserContextProvider>
+            <ServiceWorkerContextProvider>
+              <NotificationsContextProvider>
+                <NotificationsWrapper />
+                <RememberContextProvider>
+                  <Router base="/employee/mobile">
+                    <Switch>
+                      <Route path="/landing">
+                        <MobileLander />
+                      </Route>
+                      <Route path="/pairing">
+                        <PairingWizard />
+                      </Route>
+                      <Route path="/units">
+                        <RequireAuth>
+                          <UnitList />
+                        </RequireAuth>
+                      </Route>
+                      <Route path="/units/:unitId" nest>
+                        <RequireAuth>
+                          <UnitRouter />
+                        </RequireAuth>
+                      </Route>
+                      <Route>
+                        <Redirect replace to="/landing" />
+                      </Route>
+                    </Switch>
+                    {!!featureFlags.environmentLabel && (
+                      <EnvironmentLabel>
+                        {featureFlags.environmentLabel}
+                      </EnvironmentLabel>
+                    )}
+                  </Router>
+                  <div id="datepicker-container" />
+                </RememberContextProvider>
+              </NotificationsContextProvider>
+            </ServiceWorkerContextProvider>
+          </UserContextProvider>
+        </ErrorBoundary>
       </I18nContextProvider>
     </QueryClientProvider>
   )

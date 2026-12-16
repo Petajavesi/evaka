@@ -4,7 +4,6 @@
 
 import { ErrorBoundary } from '@sentry/react'
 import React, { useContext } from 'react'
-import { ThemeProvider } from 'styled-components'
 import { Redirect, useLocation } from 'wouter'
 
 import { Notifications } from 'lib-components/Notifications'
@@ -13,7 +12,6 @@ import ErrorPage from 'lib-components/molecules/ErrorPage'
 import { LoginErrorModal } from 'lib-components/molecules/modals/LoginErrorModal'
 import SessionExpiredModal from 'lib-components/molecules/modals/SessionExpiredModal'
 import { useKeepSessionAlive } from 'lib-components/useKeepSessionAlive'
-import { theme } from 'lib-customizations/common'
 import { featureFlags } from 'lib-customizations/employee'
 
 import { Footer } from './components/Footer'
@@ -38,21 +36,19 @@ export function App({ children }: { children?: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <I18nContextProvider>
-        <ThemeProvider theme={theme}>
-          <ErrorBoundary
-            fallback={() => (
-              <ErrorPage basePath="/employee" labels={i18n.errorPage} />
-            )}
-          >
-            <UserContextProvider>
-              <StateProvider>
-                <Content>{children}</Content>
-                <div id="datepicker-container" />
-                <div id="tooltip-container" data-qa="tooltip-container" />
-              </StateProvider>
-            </UserContextProvider>
-          </ErrorBoundary>
-        </ThemeProvider>
+        <ErrorBoundary
+          fallback={() => (
+            <ErrorPage basePath="/employee" labels={i18n.errorPage} />
+          )}
+        >
+          <UserContextProvider>
+            <StateProvider>
+              <Content>{children}</Content>
+              <div id="datepicker-container" />
+              <div id="tooltip-container" data-qa="tooltip-container" />
+            </StateProvider>
+          </UserContextProvider>
+        </ErrorBoundary>
       </I18nContextProvider>
     </QueryClientProvider>
   )

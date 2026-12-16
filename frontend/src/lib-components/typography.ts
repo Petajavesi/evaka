@@ -4,6 +4,7 @@
 
 import styled, { css } from 'styled-components'
 
+import { colors } from 'lib-common/themes/evaka-theme'
 import { defaultMargins } from 'lib-components/white-space'
 
 import { tabletMin, zoomedMobileMax } from './breakpoints'
@@ -50,12 +51,12 @@ const hyphenateMixin = css<HeadingProps>`
 export const H1 = styled.h1<HeadingProps>`
   color: ${(p) =>
     p.$primary || p.$primary === undefined
-      ? p.theme.colors.main.m1
-      : p.theme.colors.grayscale.g100};
+      ? colors.main.m1
+      : colors.grayscale.g100};
   font-size: ${(p) => (p.$smaller ? fontSizesMobile.h1 : '32px')};
   line-height: ${(p) => (p.$smaller ? fontSizesMobile.h1 : 'initial')};
   font-family: Montserrat, sans-serif;
-  font-weight: ${(p) => p.theme.typography.h1.weight};
+  font-weight: ${fontWeights.medium};
   ${(p) =>
     !p.$fitted
       ? css`
@@ -77,21 +78,16 @@ export const H1 = styled.h1<HeadingProps>`
 
   @media (max-width: 600px) {
     font-size: ${fontSizesMobile.h1};
-    ${(p) =>
-      p.theme.typography.h1.mobile?.weight &&
-      css`
-        font-weight: ${p.theme.typography.h1.mobile?.weight};
-      `}
+    font-weight: ${fontWeights.semibold};
   }
   ${hyphenateMixin}
 `
 
 export const H2 = styled.h2<HeadingProps>`
-  color: ${(p) =>
-    p.$primary ? p.theme.colors.main.m1 : p.theme.colors.grayscale.g100};
+  color: ${(p) => (p.$primary ? colors.main.m1 : colors.grayscale.g100)};
   font-size: ${(p) => (p.$smaller ? fontSizesMobile.h2 : '24px')};
   font-family: Montserrat, sans-serif;
-  font-weight: ${(p) => p.theme.typography.h2.weight};
+  font-weight: ${fontWeights.medium};
   ${(p) =>
     !p.$fitted
       ? css`
@@ -112,23 +108,18 @@ export const H2 = styled.h2<HeadingProps>`
       : ''}
 
   @media (max-width: 600px) {
-    color: ${(p) => p.theme.colors.main.m1};
+    color: ${colors.main.m1};
     font-size: ${fontSizesMobile.h2};
-    ${(p) =>
-      p.theme.typography.h2.mobile?.weight &&
-      css`
-        font-weight: ${p.theme.typography.h2.mobile?.weight};
-      `}
+    font-weight: ${fontWeights.semibold};
   }
   ${hyphenateMixin}
 `
 
 export const H3 = styled.h3<HeadingProps>`
-  color: ${(p) =>
-    p.$primary ? p.theme.colors.main.m1 : p.theme.colors.grayscale.g100};
+  color: ${(p) => (p.$primary ? colors.main.m1 : colors.grayscale.g100)};
   font-size: ${(p) => (p.$smaller ? fontSizesMobile.h3 : '20px')};
   font-family: Montserrat, sans-serif;
-  font-weight: ${(p) => p.theme.typography.h3.weight};
+  font-weight: ${fontWeights.medium};
   ${(p) =>
     !p.$fitted
       ? css`
@@ -150,21 +141,15 @@ export const H3 = styled.h3<HeadingProps>`
 
   @media (max-width: 600px) {
     font-size: ${fontSizesMobile.h3};
-    ${(p) =>
-      p.theme.typography.h3.mobile?.weight &&
-      css`
-        font-weight: ${p.theme.typography.h3.mobile?.weight};
-      `}
   }
   ${hyphenateMixin}
 `
 
 export const H4 = styled.h4<HeadingProps>`
-  color: ${(p) =>
-    p.$primary ? p.theme.colors.main.m1 : p.theme.colors.grayscale.g100};
+  color: ${(p) => (p.$primary ? colors.main.m1 : colors.grayscale.g100)};
   font-size: ${(p) => (p.$smaller ? fontSizesMobile.h4 : '18px')};
   font-family: Montserrat, sans-serif;
-  font-weight: ${(p) => p.theme.typography.h4.weight};
+  font-weight: ${fontWeights.normal};
   ${(p) =>
     !p.$fitted
       ? css`
@@ -186,11 +171,7 @@ export const H4 = styled.h4<HeadingProps>`
 
   @media (max-width: 600px) {
     font-size: ${fontSizesMobile.h4};
-    ${(p) =>
-      p.theme.typography.h4.mobile?.weight &&
-      css`
-        font-weight: ${p.theme.typography.h4.mobile?.weight};
-      `}
+    font-weight: ${fontWeights.medium};
   }
   ${hyphenateMixin}
 `
@@ -205,10 +186,10 @@ const labelMixin = css<LabelProps>`
   font-weight: ${fontWeights.semibold};
   color: ${(p) =>
     p.$primary
-      ? p.theme.colors.main.m1
+      ? colors.main.m1
       : p.$white
-        ? p.theme.colors.grayscale.g0
-        : p.theme.colors.grayscale.g100};
+        ? colors.grayscale.g0
+        : colors.grayscale.g100};
   ${(p) => (p.$inputRow ? 'margin-top: 6px;' : '')}
 `
 
@@ -238,32 +219,32 @@ export const P = styled.p<ParagraphProps>`
   ${(p) => (p.$color ? `color: ${p.$color};` : '')};
 
   strong {
-    color: ${(p) => p.theme.colors.grayscale.g100};
+    color: ${colors.grayscale.g100};
     font-weight: ${fontWeights.semibold};
   }
 
   a {
-    color: ${(p) => p.theme.colors.main.m2};
+    color: ${colors.main.m2};
     text-decoration: underline;
   }
 
   a:hover {
-    color: ${(p) => p.theme.colors.main.m2Hover};
+    color: ${colors.main.m2Hover};
     text-decoration: none;
   }
 
   a:focus-visible {
-    outline: 1px solid ${(p) => p.theme.colors.main.m2Focus};
+    outline: 1px solid ${colors.main.m2Focus};
     text-decoration: none;
   }
 
   a:visited {
-    color: ${(p) => p.theme.colors.accents.a4violet};
+    color: ${colors.accents.a4violet};
   }
 `
 
 export const Dimmed = styled.span`
-  color: ${(p) => p.theme.colors.grayscale.g70};
+  color: ${colors.grayscale.g70};
 `
 
 export const Strong = styled.span`
@@ -280,15 +261,14 @@ export const Italic = styled.span`
 
 export const Light = styled.span`
   font-style: italic;
-  color: ${(p) => p.theme.colors.grayscale.g70};
+  color: ${colors.grayscale.g70};
 `
 
 export const Title = styled.span<{ $primary?: boolean; $centered?: boolean }>`
   font-family: Montserrat, sans-serif;
   font-size: 20px;
   font-weight: ${fontWeights.semibold};
-  color: ${(p) =>
-    p.$primary ? p.theme.colors.main.m1 : p.theme.colors.grayscale.g100};
+  color: ${(p) => (p.$primary ? colors.main.m1 : colors.grayscale.g100)};
   ${(p) =>
     p.$centered &&
     css`
@@ -301,7 +281,7 @@ export const BigNumber = styled.span<{ $centered?: boolean }>`
   font-size: 60px;
   font-weight: ${fontWeights.light};
   line-height: 73px;
-  color: ${(p) => p.theme.colors.main.m1};
+  color: ${colors.main.m1};
   ${(p) =>
     p.$centered &&
     css`
@@ -310,7 +290,7 @@ export const BigNumber = styled.span<{ $centered?: boolean }>`
 `
 
 export const InformationText = styled.span<{ $centered?: boolean }>`
-  color: ${(p) => p.theme.colors.grayscale.g70};
+  color: ${colors.grayscale.g70};
   font-size: 14px;
   font-weight: ${fontWeights.semibold};
   ${(p) =>
@@ -322,7 +302,7 @@ export const InformationText = styled.span<{ $centered?: boolean }>`
 `
 
 export const NavLinkText = styled.span`
-  color: ${(p) => p.theme.colors.grayscale.g100};
+  color: ${colors.grayscale.g100};
   cursor: pointer;
   font-family: Montserrat, sans-serif;
   font-weight: ${fontWeights.medium};

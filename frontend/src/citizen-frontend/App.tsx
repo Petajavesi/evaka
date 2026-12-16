@@ -4,8 +4,8 @@
 
 import { ErrorBoundary } from '@sentry/react'
 import type { ReactNode } from 'react'
-import React, { useCallback, useContext } from 'react'
-import styled, { createGlobalStyle, ThemeProvider } from 'styled-components'
+import React, { useCallback, useContext, useMemo } from 'react'
+import styled, { createGlobalStyle } from 'styled-components'
 import { Redirect } from 'wouter'
 
 import { useRegisterScrollContainer } from 'lib-common/utils/scrolling'
@@ -14,12 +14,12 @@ import {
   NotificationsContextProvider
 } from 'lib-components/Notifications'
 import { EnvironmentLabel } from 'lib-components/atoms/EnvironmentLabel'
+import { Button } from 'lib-components/atoms/buttons/Button'
 import SkipToContent from 'lib-components/atoms/buttons/SkipToContent'
 import { desktopMin, zoomedMobileMax } from 'lib-components/breakpoints'
 import ErrorPage from 'lib-components/molecules/ErrorPage'
 import { LoginErrorModal } from 'lib-components/molecules/modals/LoginErrorModal'
 import { featureFlags } from 'lib-customizations/citizen'
-import { theme } from 'lib-customizations/common'
 
 import { useChildrenStartingNotification } from './ChildStartingNotificationHook'
 import { UnwrapResult } from './async-rendering'
@@ -67,33 +67,31 @@ export function App({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider theme={theme}>
-        <GlobalStyle />
-        <ErrorBoundary
-          fallback={() => <ErrorPage basePath="/" labels={i18n.errorPage} />}
-        >
-          <AuthContextProvider>
-            <Localization>
-              <OverlayContextProvider>
-                <NotificationsContextProvider>
-                  <MessageDraftsProvider>
-                    <OpenFileProvider>
-                      <MobileHeaderBackButtonProvider>
-                        <Content>{children}</Content>
-                      </MobileHeaderBackButtonProvider>
-                    </OpenFileProvider>
-                    <GlobalDialog />
-                    <LoginErrorModal />
-                    <div id="modal-container" />
-                    <div id="datepicker-container" />
-                    <div id="tooltip-container" />
-                  </MessageDraftsProvider>
-                </NotificationsContextProvider>
-              </OverlayContextProvider>
-            </Localization>
-          </AuthContextProvider>
-        </ErrorBoundary>
-      </ThemeProvider>
+      <GlobalStyle />
+      <ErrorBoundary
+        fallback={() => <ErrorPage basePath="/" labels={i18n.errorPage} />}
+      >
+        <AuthContextProvider>
+          <Localization>
+            <OverlayContextProvider>
+              <NotificationsContextProvider>
+                <MessageDraftsProvider>
+                  <OpenFileProvider>
+                    <MobileHeaderBackButtonProvider>
+                      <Content>{children}</Content>
+                    </MobileHeaderBackButtonProvider>
+                  </OpenFileProvider>
+                  <GlobalDialog />
+                  <LoginErrorModal />
+                  <div id="modal-container" />
+                  <div id="datepicker-container" />
+                  <div id="tooltip-container" />
+                </MessageDraftsProvider>
+              </NotificationsContextProvider>
+            </OverlayContextProvider>
+          </Localization>
+        </AuthContextProvider>
+      </ErrorBoundary>
     </QueryClientProvider>
   )
 }
@@ -205,11 +203,26 @@ const MainContainer = React.memo(function MainContainer({
 }: {
   children: ReactNode
 }) {
+  const t = useTranslation()
   const { user } = useContext(AuthContext)
   const render = useCallback(() => <>{children}</>, [children])
+  const reloadButton = useMemo(
+    () => (
+      // Without the user the navigation is hidden, and the installed app has no browser reload
+      <Button
+        primary
+        text={t.errorPage.reload}
+        onClick={() => window.location.reload()}
+        data-qa="reload-page-button"
+      />
+    ),
+    [t]
+  )
   return (
     <ScrollableMain>
-      <UnwrapResult result={user}>{render}</UnwrapResult>
+      <UnwrapResult result={user} failureAction={reloadButton}>
+        {render}
+      </UnwrapResult>
     </ScrollableMain>
   )
 })
