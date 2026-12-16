@@ -4,6 +4,8 @@
 
 package evaka.core.shared.job
 
+import evaka.core.Audit
+import evaka.core.AuditId
 import evaka.core.ChildDocumentArchivalEnv
 import evaka.core.EvakaEnv
 import evaka.core.ScheduledJobsEnv
@@ -36,12 +38,14 @@ import evaka.core.note.child.daily.deleteExpiredNotes
 import evaka.core.pis.cleanUpInactivePeople
 import evaka.core.pis.deactivateInactiveEmployees
 import evaka.core.pis.deleteExpiredEmailVerifications
+import evaka.core.pis.deleteNeverLoggedInSsnEmployees
 import evaka.core.reports.freezeVoucherValueReportRows
 import evaka.core.reservations.MissingHolidayReservationsReminders
 import evaka.core.reservations.MissingReservationsReminders
 import evaka.core.reservations.deleteInvalidatedShiftCareReservationsAfterDate
 import evaka.core.sficlient.SfiAsyncJobs
 import evaka.core.sficlient.SfiMessagesClient
+import evaka.core.shared.ChildId
 import evaka.core.shared.FeatureConfig
 import evaka.core.shared.async.AsyncJob
 import evaka.core.shared.async.AsyncJobRunner
@@ -55,6 +59,7 @@ import evaka.core.shared.db.runSanityChecks
 import evaka.core.shared.domain.EvakaClock
 import evaka.core.titania.cleanTitaniaErrors
 import evaka.core.varda.VardaUpdateService
+import evaka.core.varda.freezeVardaSync
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.opentelemetry.api.trace.Tracer
 import java.nio.file.Path
@@ -214,6 +219,10 @@ enum class ScheduledJob(
     ),
     InactiveEmployeesRoleReset(
         ScheduledJobs::inactiveEmployeesRoleReset,
+        ScheduledJobSettings(enabled = true, schedule = JobSchedule.nightly()),
+    ),
+    DeleteNeverLoggedInSsnEmployees(
+        ScheduledJobs::deleteNeverLoggedInSsnEmployees,
         ScheduledJobSettings(enabled = true, schedule = JobSchedule.nightly()),
     ),
     SendMissingReservationReminders(
@@ -553,18 +562,26 @@ WHERE id IN (SELECT id FROM attendances_to_end)
     }
 
     fun removeGuardiansFromAdults(db: Database.Connection, clock: EvakaClock) {
-        db.transaction { tx ->
-            tx.execute {
-                sql(
-                    """
+        val frozen = db.transaction { tx ->
+            val childIds =
+                tx.createUpdate {
+                        sql(
+                            """
                 DELETE FROM guardian g
                 WHERE EXISTS(
                     SELECT FROM person ch 
                     WHERE g.child_id = ch.id AND ch.date_of_birth <= ${bind(clock.today().minusYears(18))}
                 )
+                RETURNING g.child_id
             """
-                )
-            }
+                        )
+                    }
+                    .executeAndReturnGeneratedKeys()
+                    .toList<ChildId>()
+            tx.freezeVardaSync(childIds, clock.now())
+        }
+        frozen.forEach { childId ->
+            Audit.DataRemovalVardaSyncFrozen.log(targetId = AuditId(childId))
         }
     }
 
@@ -573,10 +590,15 @@ WHERE id IN (SELECT id FROM attendances_to_end)
     }
 
     fun inactiveEmployeesRoleReset(db: Database.Connection, clock: EvakaClock) {
-        db.transaction {
-            val ids = it.deactivateInactiveEmployees(clock.now())
-            logger.info { "Roles cleared for ${ids.size} inactive employees: $ids" }
-        }
+        val ids = db.transaction { it.deactivateInactiveEmployees(clock.now()) }
+        logger.info { "Roles cleared for ${ids.size} inactive employees: $ids" }
+        ids.forEach { Audit.EmployeeDeactivate.log(targetId = AuditId(it)) }
+    }
+
+    fun deleteNeverLoggedInSsnEmployees(db: Database.Connection, clock: EvakaClock) {
+        val ids = db.transaction { it.deleteNeverLoggedInSsnEmployees(clock.now()) }
+        logger.info { "Deleted ${ids.size} SSN employees who never logged in: $ids" }
+        ids.forEach { Audit.EmployeeDelete.log(targetId = AuditId(it)) }
     }
 
     fun sendMissingReservationReminders(db: Database.Connection, clock: EvakaClock) {

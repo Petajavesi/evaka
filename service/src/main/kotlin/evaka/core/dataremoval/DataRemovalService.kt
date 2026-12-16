@@ -10,6 +10,8 @@ import evaka.core.DataRemovalEnv
 import evaka.core.caseprocess.deleteCaseProcesses
 import evaka.core.childimages.deleteImageFile
 import evaka.core.document.childdocument.deleteExpiredChildDocuments
+import evaka.core.koski.KOSKI_INPUT_TABLES
+import evaka.core.koski.freezeKoskiSync
 import evaka.core.messaging.DeletedMessageThreadBatch
 import evaka.core.messaging.deleteExpiredBulletinThreads
 import evaka.core.messaging.deleteExpiredMessageDrafts
@@ -24,8 +26,8 @@ import evaka.core.shared.ChildImageId
 import evaka.core.shared.DecisionId
 import evaka.core.shared.FinanceNoteId
 import evaka.core.shared.FosterParentId
-import evaka.core.shared.Id
 import evaka.core.shared.IncomeId
+import evaka.core.shared.IncomeNotificationId
 import evaka.core.shared.MessageThreadId
 import evaka.core.shared.ParentshipId
 import evaka.core.shared.PartnershipId
@@ -39,15 +41,37 @@ import evaka.core.shared.async.AsyncJobRunner
 import evaka.core.shared.async.AsyncJobType
 import evaka.core.shared.async.removeUnclaimedJobs
 import evaka.core.shared.db.Database
+import evaka.core.shared.db.Predicate
 import evaka.core.shared.db.QuerySql
 import evaka.core.shared.domain.EvakaClock
 import evaka.core.shared.domain.HelsinkiDateTime
+import evaka.core.varda.VARDA_INPUT_TABLES
+import evaka.core.varda.freezeVardaSync
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.Duration
 import java.time.LocalDate
+import java.util.UUID
 import org.springframework.stereotype.Service
 
 private val logger = KotlinLogging.logger {}
+
+/**
+ * Removing the rows an external data sync reads freezes that sync for the child permanently, so we
+ * hold the data until returning to early childhood education or preschool is no longer realistic.
+ */
+const val SAFE_DATA_REMOVAL_AGE: Long = 10
+
+private fun childPastSafeDataRemovalAge(today: LocalDate) = Predicate {
+    where(
+        """
+EXISTS (
+    SELECT FROM person p
+    WHERE p.id = $it.child_id
+    AND p.date_of_birth <= ${bind(today.minusYears(SAFE_DATA_REMOVAL_AGE))}
+)
+"""
+    )
+}
 
 private fun auditExpiredDelete(
     entity: String,
@@ -107,6 +131,7 @@ class DataRemovalService(
         deleteExpiredChildLeafRows(
             dbc,
             expireDate = today.minusYears(1),
+            now,
             limit,
             leafTables =
                 listOf(
@@ -121,6 +146,7 @@ class DataRemovalService(
         deleteExpiredChildLeafRows(
             dbc,
             expireDate = today.minusYears(10),
+            now,
             limit,
             leafTables =
                 listOf(
@@ -187,6 +213,7 @@ class DataRemovalService(
         // user or finance note removal is still pending
         deleteExpiredGuardians(
             dbc,
+            now,
             expireDate = today.minusYears(10),
             citizenUserExpireDate = citizenUserExpireDate,
             financeNoteExpireDate = financeNoteExpireDate,
@@ -202,6 +229,8 @@ class DataRemovalService(
         )
 
         deleteExpiredGuardianBlocklistRows(dbc, expireDate = today.minusYears(10), limit)
+
+        deleteExpiredIncomeNotifications(dbc, expireDate = today.minusYears(10), limit)
     }
 
     fun deleteExpiredChildDocuments(db: Database.Connection, now: HelsinkiDateTime, limit: Int) {
@@ -241,36 +270,39 @@ class DataRemovalService(
         limit: Int,
     ) {
         logger.info { "Deleting at most $limit expired applications" }
-        val (deleted, unsetReferences) =
-            db.transaction { tx ->
-                val (results, unset) = tx.deleteExpiredApplicationsBatch(expireDate, limit)
-                val decisionKeys = results.flatMap { it.decisionDocumentKeys }
-                if (decisionKeys.isNotEmpty()) {
-                    asyncJobRunner.plan(
-                        tx = tx,
-                        payloads = decisionKeys.map { AsyncJob.DeleteDecisionPdf(it) },
-                        runAt = now,
-                    )
-                }
-                val attachmentIds = results.flatMap { it.attachmentIds }
-                if (attachmentIds.isNotEmpty()) {
-                    asyncJobRunner.plan(
-                        tx = tx,
-                        payloads = attachmentIds.map { AsyncJob.DeleteAttachment(it) },
-                        runAt = now,
-                    )
-                }
-                results to unset
+        val removal = db.transaction { tx ->
+            val (results, unset) = tx.deleteExpiredApplicationsBatch(expireDate, now, limit)
+            val decisionKeys = results.flatMap { it.decisionDocumentKeys }
+            if (decisionKeys.isNotEmpty()) {
+                asyncJobRunner.plan(
+                    tx = tx,
+                    payloads = decisionKeys.map { AsyncJob.DeleteDecisionPdf(it) },
+                    runAt = now,
+                )
             }
-        unsetReferences.forEach { ref ->
+            val attachmentIds = results.flatMap { it.attachmentIds }
+            if (attachmentIds.isNotEmpty()) {
+                asyncJobRunner.plan(
+                    tx = tx,
+                    payloads = attachmentIds.map { AsyncJob.DeleteAttachment(it) },
+                    runAt = now,
+                )
+            }
+            ExpiredApplicationRemoval(
+                deleted = results,
+                unsetReferences = unset,
+                frozenChildIds = tx.freezeVardaSync(results.map { it.childId }, now),
+            )
+        }
+        removal.unsetReferences.forEach { ref ->
             auditExpiredUnset(
                 entity = ref.entity,
                 targetId = ref.targetId,
                 meta = mapOf("clearedColumns" to ref.clearedColumns, "expireDate" to expireDate),
             )
         }
-        logger.info { "Deleted ${deleted.size} expired application(s)" }
-        deleted.forEach { app ->
+        logger.info { "Deleted ${removal.deleted.size} expired application(s)" }
+        removal.deleted.forEach { app ->
             auditExpiredDelete(
                 entity = "application",
                 targetId = AuditId(app.applicationId),
@@ -285,6 +317,9 @@ class DataRemovalService(
                         "expireDate" to expireDate,
                     ),
             )
+        }
+        removal.frozenChildIds.forEach { childId ->
+            Audit.DataRemovalVardaSyncFrozen.log(targetId = AuditId(childId))
         }
     }
 
@@ -303,8 +338,10 @@ class DataRemovalService(
         limit: Int,
     ) {
         val ids = dbc.transaction { tx ->
-            val childImageIds: List<ChildImageId> =
-                tx.deleteExpiredChildLeafRowsFromTable(expireDate, limit, table = "child_images")
+            val childImageIds =
+                tx.deleteExpiredChildLeafRowsFromTable(expireDate, now, limit, "child_images").map {
+                    ChildImageId(it.id)
+                }
             asyncJobRunner.plan(
                 tx,
                 childImageIds.map { AsyncJob.DeleteChildImage(it) },
@@ -469,47 +506,82 @@ class DataRemovalService(
 fun deleteExpiredChildLeafRows(
     dbc: Database.Connection,
     expireDate: LocalDate,
+    now: HelsinkiDateTime,
     limit: Int,
     leafTables: List<String>,
 ) {
     leafTables.forEach { table ->
         logger.info { "Deleting at most $limit expired rows in table $table" }
-        val deleted = dbc.transaction { tx ->
-            tx.deleteExpiredChildLeafRowsFromTable<Id<*>>(expireDate, limit, table)
+        val removal = dbc.transaction { tx ->
+            val deleted = tx.deleteExpiredChildLeafRowsFromTable(expireDate, now, limit, table)
+            val childIds = deleted.map { it.childId }.distinct()
+            ExpiredLeafRemoval(
+                deletedIds = deleted.map { it.id },
+                frozenKoskiChildIds =
+                    if (table in KOSKI_INPUT_TABLES && childIds.isNotEmpty())
+                        tx.freezeKoskiSync(childIds, now)
+                    else emptyList(),
+                frozenVardaChildIds =
+                    if (table in VARDA_INPUT_TABLES && childIds.isNotEmpty())
+                        tx.freezeVardaSync(childIds, now)
+                    else emptyList(),
+            )
         }
-        deleted.forEach { id ->
+        removal.deletedIds.forEach { id ->
             auditExpiredDelete(
                 entity = table,
                 targetId = AuditId(id),
                 meta = mapOf("expireDate" to expireDate),
             )
         }
+        removal.frozenKoskiChildIds.forEach { childId ->
+            Audit.DataRemovalKoskiSyncFrozen.log(targetId = AuditId(childId))
+        }
+        removal.frozenVardaChildIds.forEach { childId ->
+            Audit.DataRemovalVardaSyncFrozen.log(targetId = AuditId(childId))
+        }
     }
 }
 
-private inline fun <reified T : Id<*>> Database.Transaction.deleteExpiredChildLeafRowsFromTable(
+private data class ExpiredLeafRow(val id: UUID, val childId: ChildId)
+
+private data class ExpiredLeafRemoval(
+    val deletedIds: List<UUID>,
+    val frozenKoskiChildIds: List<ChildId>,
+    val frozenVardaChildIds: List<ChildId>,
+)
+
+private fun Database.Transaction.deleteExpiredChildLeafRowsFromTable(
     expireDate: LocalDate,
+    now: HelsinkiDateTime,
     limit: Int,
     table: String,
-): List<T> = createUpdate {
-    sql(
-        """
+): List<ExpiredLeafRow> {
+    val removalAllowed =
+        if (table in KOSKI_INPUT_TABLES || table in VARDA_INPUT_TABLES)
+            childPastSafeDataRemovalAge(now.toLocalDate())
+        else Predicate.alwaysTrue()
+    return createUpdate {
+        sql(
+            """
 WITH del_batch AS (
-    SELECT id
+    SELECT id, child_id
     FROM $table
     WHERE child_id = ANY(${subquery(childIdsWithPlacementsEndingBefore(expireDate))})
+    AND ${predicate(removalAllowed.forTable(table))}
     FOR UPDATE
     LIMIT ${bind(limit)}
 )
 DELETE FROM $table
 USING del_batch
 WHERE $table.id = del_batch.id
-RETURNING $table.id
+RETURNING $table.id, $table.child_id
         """
-    )
+        )
+    }
+        .executeAndReturnGeneratedKeys()
+        .toList()
 }
-    .executeAndReturnGeneratedKeys()
-    .toList()
 
 fun unsetExpiredChildReferences(
     dbc: Database.Connection,
@@ -582,6 +654,12 @@ data class DeletedApplication(
     val attachmentIds: List<AttachmentId>,
 )
 
+private data class ExpiredApplicationRemoval(
+    val deleted: List<DeletedApplication>,
+    val unsetReferences: List<UnsetReference>,
+    val frozenChildIds: List<ChildId>,
+)
+
 private data class UnsetReference(
     val entity: String,
     val targetId: AuditId,
@@ -590,6 +668,7 @@ private data class UnsetReference(
 
 private fun Database.Transaction.deleteExpiredApplicationsBatch(
     expireDate: LocalDate,
+    now: HelsinkiDateTime,
     limit: Int,
 ): Pair<List<DeletedApplication>, List<UnsetReference>> {
     val deletableRows = createQuery {
@@ -599,6 +678,7 @@ WITH del_batch AS (
     SELECT id
     FROM application
     WHERE child_id = ANY(${subquery(childIdsWithPlacementsEndingBefore(expireDate))})
+    AND ${predicate(childPastSafeDataRemovalAge(now.toLocalDate()).forTable("application"))}
     FOR UPDATE
     LIMIT ${bind(limit)}
 )
@@ -872,6 +952,45 @@ FOR UPDATE
     }
 }
 
+fun deleteExpiredIncomeNotifications(dbc: Database.Connection, expireDate: LocalDate, limit: Int) {
+    logger.info { "Deleting at most $limit expired income notifications" }
+    val deleted = dbc.transaction { tx ->
+        tx.deleteExpiredIncomeNotificationsBatch(expireDate, limit)
+    }
+    deleted.forEach { notification ->
+        auditExpiredDelete(
+            entity = "income_notification",
+            targetId = AuditId(notification.id),
+            meta = mapOf("receiverId" to notification.receiverId, "expireDate" to expireDate),
+        )
+    }
+}
+
+data class DeletedIncomeNotification(val id: IncomeNotificationId, val receiverId: PersonId)
+
+private fun Database.Transaction.deleteExpiredIncomeNotificationsBatch(
+    expireDate: LocalDate,
+    limit: Int,
+): List<DeletedIncomeNotification> = createUpdate {
+    sql(
+        """
+WITH del_batch AS (
+    SELECT id
+    FROM income_notification
+    WHERE created < ${bind(HelsinkiDateTime.atStartOfDay(expireDate))}
+    FOR UPDATE
+    LIMIT ${bind(limit)}
+)
+DELETE FROM income_notification
+USING del_batch
+WHERE income_notification.id = del_batch.id
+RETURNING income_notification.id, income_notification.receiver_id
+"""
+    )
+}
+    .executeAndReturnGeneratedKeys()
+    .toList<DeletedIncomeNotification>()
+
 fun deleteExpiredCitizenUsers(dbc: Database.Connection, expireDate: LocalDate, limit: Int) {
     logger.info { "Deleting at most $limit expired citizen users" }
     val deleted = dbc.transaction { tx -> tx.deleteExpiredCitizenUsersBatch(expireDate, limit) }
@@ -909,33 +1028,49 @@ RETURNING citizen_user.id
 
 fun deleteExpiredGuardians(
     dbc: Database.Connection,
+    now: HelsinkiDateTime,
     expireDate: LocalDate,
     citizenUserExpireDate: LocalDate,
     financeNoteExpireDate: LocalDate,
     limit: Int,
 ) {
     logger.info { "Deleting at most $limit expired guardian relationships" }
-    val deleted = dbc.transaction { tx ->
-        tx.deleteExpiredGuardiansBatch(
-            expireDate,
-            citizenUserExpireDate,
-            financeNoteExpireDate,
-            limit,
+    val removal = dbc.transaction { tx ->
+        val deleted =
+            tx.deleteExpiredGuardiansBatch(
+                expireDate,
+                now,
+                citizenUserExpireDate,
+                financeNoteExpireDate,
+                limit,
+            )
+        ExpiredGuardianRemoval(
+            deleted = deleted,
+            frozenChildIds = tx.freezeVardaSync(deleted.map { it.childId }, now),
         )
     }
-    deleted.forEach { row ->
+    removal.deleted.forEach { row ->
         auditExpiredDelete(
             entity = "guardian",
             targetId = AuditId(row.guardianId),
             meta = mapOf("childId" to row.childId, "expireDate" to expireDate),
         )
     }
+    removal.frozenChildIds.forEach { childId ->
+        Audit.DataRemovalVardaSyncFrozen.log(targetId = AuditId(childId))
+    }
 }
 
 private data class DeletedGuardian(val guardianId: PersonId, val childId: ChildId)
 
+private data class ExpiredGuardianRemoval(
+    val deleted: List<DeletedGuardian>,
+    val frozenChildIds: List<ChildId>,
+)
+
 private fun Database.Transaction.deleteExpiredGuardiansBatch(
     expireDate: LocalDate,
+    now: HelsinkiDateTime,
     citizenUserExpireDate: LocalDate,
     financeNoteExpireDate: LocalDate,
     limit: Int,
@@ -947,6 +1082,7 @@ WITH del_batch AS (
     FROM guardian
     WHERE
         child_id = ANY(${subquery(childIdsWithPlacementsEndingBefore(expireDate))}) AND
+        ${predicate(childPastSafeDataRemovalAge(now.toLocalDate()).forTable("guardian"))} AND
         NOT guardian_id = ANY(${subquery(citizenUserIdsWithPlacementsEndingBefore(citizenUserExpireDate))}) AND
         NOT guardian_id = ANY(${subquery(personIdsWithPendingFinanceNoteRemoval(financeNoteExpireDate))})
     FOR UPDATE

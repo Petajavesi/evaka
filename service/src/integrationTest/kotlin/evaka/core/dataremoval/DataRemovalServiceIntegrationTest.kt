@@ -15,6 +15,7 @@ import evaka.core.application.persistence.daycare.Apply
 import evaka.core.application.persistence.daycare.Child as ApplicationFormChild
 import evaka.core.application.persistence.daycare.DaycareFormV0
 import evaka.core.assistance.OtherAssistanceMeasureType
+import evaka.core.assistance.PreschoolAssistanceLevel
 import evaka.core.attachment.AttachmentParent
 import evaka.core.attachment.insertAttachment
 import evaka.core.calendarevent.CalendarEventType
@@ -32,6 +33,8 @@ import evaka.core.document.childdocument.DocumentStatus
 import evaka.core.finance.notes.createFinanceNote
 import evaka.core.holidayperiod.QuestionnaireType
 import evaka.core.insertServiceNeedOptions
+import evaka.core.invoicing.service.IncomeNotificationType
+import evaka.core.invoicing.service.createIncomeNotification
 import evaka.core.nekku.NekkuProductMealType
 import evaka.core.note.child.sticky.ChildStickyNoteBody
 import evaka.core.note.child.sticky.createChildStickyNote
@@ -50,6 +53,7 @@ import evaka.core.shared.BackupPickupId
 import evaka.core.shared.ChildDocumentId
 import evaka.core.shared.ChildId
 import evaka.core.shared.DecisionId
+import evaka.core.shared.IncomeNotificationId
 import evaka.core.shared.PedagogicalDocumentId
 import evaka.core.shared.PersonId
 import evaka.core.shared.PlacementId
@@ -113,6 +117,7 @@ import java.time.LocalTime
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -133,6 +138,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
     private val financeExpireDate = today.minusYears(5)
     private val tenYearExpireDate = today.minusYears(10)
     private val applicationExpireDate = today.minusYears(10)
+    private val incomeNotificationExpireDate = today.minusYears(10)
 
     private val admin = DevEmployee(roles = setOf(UserRole.ADMIN))
     private val careArea = DevCareArea()
@@ -260,6 +266,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
         deleteExpiredChildLeafRows(
             db,
             expireDate = leafExpireDate,
+            now,
             limit = 100,
             leafTables = allLeafTables,
         )
@@ -276,6 +283,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
         deleteExpiredChildLeafRows(
             db,
             expireDate = leafExpireDate,
+            now,
             limit = 100,
             leafTables = allLeafTables,
         )
@@ -292,11 +300,112 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
         deleteExpiredChildLeafRows(
             db,
             expireDate = leafExpireDate,
+            now,
             limit = 2,
             leafTables = listOf("child_sticky_note"),
         )
 
         assertEquals(3, rowCount("child_sticky_note"))
+    }
+
+    @Test
+    fun `deleteExpiredChildLeafRows keeps Koski input rows while the child could still return`() {
+        val youngChild =
+            DevPerson(dateOfBirth = today.minusYears(SAFE_DATA_REMOVAL_AGE).plusDays(1))
+        db.transaction { it.insert(youngChild, DevPersonType.CHILD) }
+        insertExpiredPlacement(youngChild.id)
+        insertPreschoolAssistance(youngChild.id)
+        insertChildStickyNote(youngChild.id)
+
+        deleteExpiredChildLeafRows(
+            db,
+            expireDate = leafExpireDate,
+            now,
+            limit = 100,
+            leafTables = listOf("preschool_assistance", "child_sticky_note"),
+        )
+
+        assertEquals(1, rowCount("preschool_assistance"))
+        // not a Koski input table, so the age gate does not apply
+        assertEquals(0, rowCount("child_sticky_note"))
+    }
+
+    @Test
+    fun `deleteExpiredChildLeafRows deletes Koski input rows once the child reaches the removal age`() {
+        val oldEnoughChild = DevPerson(dateOfBirth = today.minusYears(SAFE_DATA_REMOVAL_AGE))
+        db.transaction { it.insert(oldEnoughChild, DevPersonType.CHILD) }
+        insertExpiredPlacement(oldEnoughChild.id)
+        insertPreschoolAssistance(oldEnoughChild.id)
+
+        deleteExpiredChildLeafRows(
+            db,
+            expireDate = leafExpireDate,
+            now,
+            limit = 100,
+            leafTables = listOf("preschool_assistance"),
+        )
+
+        assertEquals(0, rowCount("preschool_assistance"))
+    }
+
+    @Test
+    fun `deleteExpiredChildLeafRows records when Koski input data was first removed`() {
+        insertExpiredPlacement(child.id)
+        insertPreschoolAssistance(child.id)
+
+        deleteExpiredChildLeafRows(
+            db,
+            expireDate = leafExpireDate,
+            now,
+            limit = 100,
+            leafTables = listOf("preschool_assistance"),
+        )
+
+        assertEquals(0, rowCount("preschool_assistance"))
+        assertEquals(now, koskiDataFirstRemovedAt(child.id))
+    }
+
+    @Test
+    fun `deleteExpiredChildLeafRows of an unrelated table does not freeze Koski or Varda`() {
+        insertExpiredPlacement(child.id)
+        insertChildStickyNote(child.id)
+
+        deleteExpiredChildLeafRows(
+            db,
+            expireDate = leafExpireDate,
+            now,
+            limit = 100,
+            leafTables = listOf("child_sticky_note"),
+        )
+
+        assertEquals(0, rowCount("child_sticky_note"))
+        assertNull(koskiDataFirstRemovedAt(child.id))
+        assertNull(vardaDataFirstRemovedAt(child.id))
+    }
+
+    @Test
+    fun `a later removal does not overwrite when Koski input data was first removed`() {
+        insertExpiredPlacement(child.id)
+        insertPreschoolAssistance(child.id)
+        insertOtherAssistanceMeasure(child.id)
+
+        deleteExpiredChildLeafRows(
+            db,
+            expireDate = leafExpireDate,
+            now,
+            limit = 100,
+            leafTables = listOf("preschool_assistance"),
+        )
+        deleteExpiredChildLeafRows(
+            db,
+            expireDate = leafExpireDate,
+            now.plusDays(1),
+            limit = 100,
+            leafTables = listOf("other_assistance_measure"),
+        )
+
+        assertEquals(0, rowCount("other_assistance_measure"))
+        assertEquals(now, koskiDataFirstRemovedAt(child.id))
     }
 
     @Test
@@ -307,6 +416,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
         deleteExpiredChildLeafRows(
             db,
             expireDate = leafExpireDate,
+            now,
             limit = 100,
             leafTables = emptyList(),
         )
@@ -479,6 +589,8 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
 
         allLeafTables.forEach { assertEquals(0, rowCount(it), "table $it should be empty") }
         assertEquals(0, rowCount("child_images"))
+        assertNull(koskiDataFirstRemovedAt(child.id), "no Koski input table expires in one year")
+        assertNull(vardaDataFirstRemovedAt(child.id), "no Varda input table expires in one year")
         assertEquals(
             ChildDietColumns(dietId = null, mealTextureId = null, nekkuDiet = null),
             readChildDietColumns(child.id),
@@ -501,6 +613,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
             rowCount("assistance_action_option_ref"),
             "assistance_action_option_ref should be emptied via cascade",
         )
+        assertEquals(now, koskiDataFirstRemovedAt(child.id))
     }
 
     @Test
@@ -1028,6 +1141,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
 
         deleteExpiredGuardians(
             db,
+            now,
             expireDate = tenYearExpireDate,
             citizenUserExpireDate = leafExpireDate,
             financeNoteExpireDate = financeExpireDate,
@@ -1045,6 +1159,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
 
         deleteExpiredGuardians(
             db,
+            now,
             expireDate = tenYearExpireDate,
             citizenUserExpireDate = leafExpireDate,
             financeNoteExpireDate = financeExpireDate,
@@ -1055,12 +1170,54 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
     }
 
     @Test
+    fun `deleteExpiredGuardians records when Varda input data was first removed`() {
+        val guardian = insertAdult()
+        insertGuardianship(guardian, child.id)
+        insertPlacementEnding(child.id, tenYearExpireDate.minusDays(1))
+
+        deleteExpiredGuardians(
+            db,
+            now,
+            expireDate = tenYearExpireDate,
+            citizenUserExpireDate = leafExpireDate,
+            financeNoteExpireDate = financeExpireDate,
+            limit = 100,
+        )
+
+        assertEquals(0, rowCount("guardian"))
+        assertEquals(now, vardaDataFirstRemovedAt(child.id))
+    }
+
+    @Test
+    fun `deleteExpiredGuardians keeps guardianship while the child could still attend`() {
+        val youngChild =
+            DevPerson(dateOfBirth = today.minusYears(SAFE_DATA_REMOVAL_AGE).plusDays(1))
+        db.transaction { it.insert(youngChild, DevPersonType.CHILD) }
+        val guardian = insertAdult()
+        insertGuardianship(guardian, youngChild.id)
+        insertPlacementEnding(youngChild.id, tenYearExpireDate.minusDays(1))
+
+        deleteExpiredGuardians(
+            db,
+            now,
+            expireDate = tenYearExpireDate,
+            citizenUserExpireDate = leafExpireDate,
+            financeNoteExpireDate = financeExpireDate,
+            limit = 100,
+        )
+
+        assertEquals(1, rowCount("guardian"))
+        assertNull(vardaDataFirstRemovedAt(youngChild.id))
+    }
+
+    @Test
     fun `deleteExpiredGuardians keeps guardianship of a child with no placements`() {
         val guardian = insertAdult()
         insertGuardianship(guardian, child.id)
 
         deleteExpiredGuardians(
             db,
+            now,
             expireDate = tenYearExpireDate,
             citizenUserExpireDate = leafExpireDate,
             financeNoteExpireDate = financeExpireDate,
@@ -1078,6 +1235,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
 
         deleteExpiredGuardians(
             db,
+            now,
             expireDate = tenYearExpireDate,
             citizenUserExpireDate = leafExpireDate,
             financeNoteExpireDate = financeExpireDate,
@@ -1089,6 +1247,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
         deleteExpiredCitizenUsers(db, expireDate = leafExpireDate, limit = 100)
         deleteExpiredGuardians(
             db,
+            now,
             expireDate = tenYearExpireDate,
             citizenUserExpireDate = leafExpireDate,
             financeNoteExpireDate = financeExpireDate,
@@ -1110,6 +1269,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
 
         deleteExpiredGuardians(
             db,
+            now,
             expireDate = tenYearExpireDate,
             citizenUserExpireDate = leafExpireDate,
             financeNoteExpireDate = financeExpireDate,
@@ -1129,6 +1289,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
 
         deleteExpiredGuardians(
             db,
+            now,
             expireDate = tenYearExpireDate,
             citizenUserExpireDate = leafExpireDate,
             financeNoteExpireDate = financeExpireDate,
@@ -1140,6 +1301,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
         deleteExpiredFinanceNotes(db, expireDate = financeExpireDate, limit = 100)
         deleteExpiredGuardians(
             db,
+            now,
             expireDate = tenYearExpireDate,
             citizenUserExpireDate = leafExpireDate,
             financeNoteExpireDate = financeExpireDate,
@@ -1161,6 +1323,7 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
 
         deleteExpiredGuardians(
             db,
+            now,
             expireDate = tenYearExpireDate,
             citizenUserExpireDate = leafExpireDate,
             financeNoteExpireDate = financeExpireDate,
@@ -1755,6 +1918,30 @@ class DataRemovalServiceIntegrationTest : FullApplicationTest(resetDbBeforeEach 
         block()
     }
 
+    private fun insertPreschoolAssistance(childId: ChildId) = db.transaction { tx ->
+        tx.insert(
+            DevPreschoolAssistance(
+                childId = childId,
+                validDuring =
+                    FiniteDateRange(leafExpireDate.minusYears(1), leafExpireDate.minusDays(1)),
+                level = PreschoolAssistanceLevel.SPECIAL_SUPPORT,
+                modifiedBy = admin.evakaUser,
+            )
+        )
+    }
+
+    private fun insertOtherAssistanceMeasure(childId: ChildId) = db.transaction { tx ->
+        tx.insert(
+            DevOtherAssistanceMeasure(
+                childId = childId,
+                validDuring =
+                    FiniteDateRange(leafExpireDate.minusYears(1), leafExpireDate.minusDays(1)),
+                type = OtherAssistanceMeasureType.TRANSPORT_BENEFIT,
+                modifiedBy = admin.evakaUser,
+            )
+        )
+    }
+
     private fun insertExpiredPlacement(childId: ChildId) =
         insertPlacementEnding(childId, leafExpireDate.minusDays(1))
 
@@ -1818,6 +2005,19 @@ VALUES (${bind(documentId)}, ${bind(personId)}, ${bind(now)})
                 }
                 .execute()
         }
+    }
+
+    private fun insertIncomeNotification(
+        receiverId: PersonId,
+        createdAt: HelsinkiDateTime,
+    ): IncomeNotificationId = db.transaction { tx ->
+        val id = tx.createIncomeNotification(receiverId, IncomeNotificationType.INITIAL_EMAIL)
+        tx.execute {
+            sql(
+                "UPDATE income_notification SET created = ${bind(createdAt)} WHERE id = ${bind(id)}"
+            )
+        }
+        id
     }
 
     private fun insertCalendarEvent(): DevCalendarEvent {
@@ -1938,6 +2138,20 @@ VALUES (${bind(documentId)}, ${bind(personId)}, ${bind(now)})
         tx.createQuery { sql("SELECT count(*) FROM $table") }.exactlyOne<Int>()
     }
 
+    private fun vardaDataFirstRemovedAt(childId: ChildId): HelsinkiDateTime? = db.read { tx ->
+        tx.createQuery {
+                sql("SELECT varda_data_first_removed_at FROM child WHERE id = ${bind(childId)}")
+            }
+            .exactlyOne<HelsinkiDateTime?>()
+    }
+
+    private fun koskiDataFirstRemovedAt(childId: ChildId): HelsinkiDateTime? = db.read { tx ->
+        tx.createQuery {
+                sql("SELECT koski_data_first_removed_at FROM child WHERE id = ${bind(childId)}")
+            }
+            .exactlyOne<HelsinkiDateTime?>()
+    }
+
     private fun countChildrenWithNull(column: String): Int = db.read { tx ->
         tx.createQuery { sql("SELECT count(*) FROM child WHERE $column IS NULL") }.exactlyOne<Int>()
     }
@@ -2050,6 +2264,62 @@ VALUES (${bind(documentId)}, ${bind(personId)}, ${bind(now)})
 
         assertEquals(setOf(tree.attachmentId.toString()), scheduledAttachmentDeletionIds())
         assertEquals(1, rowCount("attachment"))
+    }
+
+    @Test
+    fun `deleteExpiredApplications records when Varda input data was first removed`() {
+        val tree = insertApplicationTree(placementEnd = applicationExpireDate.minusDays(1))
+
+        dataRemovalService.deleteExpiredApplications(db, now, applicationExpireDate, limit = 100)
+
+        assertEquals(0, rowCount("application"))
+        assertEquals(now, vardaDataFirstRemovedAt(tree.childId))
+    }
+
+    @Test
+    fun `deleteExpiredApplications keeps applications while the child could still attend`() {
+        val tree =
+            insertApplicationTree(
+                placementEnd = applicationExpireDate.minusDays(1),
+                applicationChild =
+                    DevPerson(dateOfBirth = today.minusYears(SAFE_DATA_REMOVAL_AGE).plusDays(1)),
+            )
+
+        dataRemovalService.deleteExpiredApplications(db, now, applicationExpireDate, limit = 100)
+
+        assertEquals(1, rowCount("application"))
+        assertNull(vardaDataFirstRemovedAt(tree.childId))
+    }
+
+    @Test
+    fun `a later removal does not overwrite when Varda input data was first removed`() {
+        val tree = insertApplicationTree(placementEnd = applicationExpireDate.minusDays(1))
+
+        dataRemovalService.deleteExpiredApplications(db, now, applicationExpireDate, limit = 100)
+        deleteExpiredGuardians(
+            db,
+            now.plusDays(1),
+            expireDate = tenYearExpireDate,
+            citizenUserExpireDate = leafExpireDate,
+            financeNoteExpireDate = financeExpireDate,
+            limit = 100,
+        )
+
+        assertEquals(0, rowCount("guardian"))
+        assertEquals(now, vardaDataFirstRemovedAt(tree.childId))
+    }
+
+    @Test
+    fun `deleteExpiredData freezes Varda sync when it removes applications and guardianships`() {
+        val tree = insertApplicationTree(placementEnd = applicationExpireDate.minusDays(1))
+
+        withLimit(100) {
+            dataRemovalService.deleteExpiredData(db, clock, AsyncJob.DeleteExpiredData)
+        }
+
+        assertEquals(0, rowCount("application"))
+        assertEquals(0, rowCount("guardian"))
+        assertEquals(now, vardaDataFirstRemovedAt(tree.childId))
     }
 
     @Test
@@ -2206,16 +2476,17 @@ VALUES ('MESSAGE'::message_type, 'title', false, false, ${bind(applicationId)})
         val applicationId: ApplicationId,
         val decisionId: DecisionId,
         val attachmentId: AttachmentId,
+        val childId: ChildId,
     )
 
     private fun insertApplicationTree(
         placementEnd: LocalDate,
         decisionKey: String? = "decision-key",
         otherGuardianKey: String? = "other-guardian-key",
+        applicationChild: DevPerson = DevPerson(),
     ): ApplicationTree = db.transaction { tx ->
         val guardian = DevPerson()
         val otherGuardian = DevPerson()
-        val applicationChild = DevPerson()
         tx.insert(guardian, DevPersonType.ADULT)
         tx.insert(otherGuardian, DevPersonType.ADULT)
         tx.insert(applicationChild, DevPersonType.CHILD)
@@ -2319,7 +2590,7 @@ VALUES (${bind(process.id)}, 1, ${bind(CaseProcessState.INITIAL)}, ${bind(now)},
                 AttachmentParent.Application(applicationId),
                 type = ApplicationAttachmentType.URGENCY,
             )
-        ApplicationTree(applicationId, decisionId, attachmentId)
+        ApplicationTree(applicationId, decisionId, attachmentId, applicationChild.id)
     }
 
     private fun scheduledDecisionPdfDeletionKeys(): Set<String> =
@@ -2347,6 +2618,13 @@ VALUES (${bind(process.id)}, 1, ${bind(CaseProcessState.INITIAL)}, ${bind(now)},
     private fun survivingApplicationIds(): List<ApplicationId> = db.read { tx ->
         tx.createQuery { sql("SELECT id FROM application") }.toList<ApplicationId>()
     }
+
+    private fun survivingIncomeNotificationIds(): Set<IncomeNotificationId> =
+        db.read { tx ->
+                tx.createQuery { sql("SELECT id FROM income_notification") }
+                    .toList<IncomeNotificationId>()
+            }
+            .toSet()
 
     private fun survivingDecisionIds(): List<DecisionId> = db.read { tx ->
         tx.createQuery { sql("SELECT id FROM decision") }.toList<DecisionId>()
@@ -2445,5 +2723,59 @@ VALUES (${bind(process.id)}, 1, ${bind(CaseProcessState.INITIAL)}, ${bind(now)},
         assertEquals(1, rowCount("pedagogical_document"))
         assertEquals(1, rowCount("attachment"))
         assertTrue(scheduledAttachmentDeletionIds().isEmpty())
+    }
+
+    @Test
+    fun `deleteExpiredIncomeNotifications deletes notifications created over ten years ago and preserves newer ones`() {
+        val adultId = insertAdult()
+        insertIncomeNotification(
+            adultId,
+            HelsinkiDateTime.of(incomeNotificationExpireDate.minusDays(1), LocalTime.of(2, 0)),
+        )
+        val boundaryId =
+            insertIncomeNotification(
+                adultId,
+                HelsinkiDateTime.of(incomeNotificationExpireDate, LocalTime.MIDNIGHT),
+            )
+        val recentId = insertIncomeNotification(adultId, now)
+
+        deleteExpiredIncomeNotifications(db, expireDate = incomeNotificationExpireDate, limit = 100)
+
+        assertEquals(setOf(boundaryId, recentId), survivingIncomeNotificationIds())
+    }
+
+    @Test
+    fun `deleteExpiredIncomeNotifications doesn't remove more than the limit`() {
+        val adultId = insertAdult()
+        repeat(3) {
+            insertIncomeNotification(
+                adultId,
+                HelsinkiDateTime.of(incomeNotificationExpireDate.minusDays(1), LocalTime.of(2, 0)),
+            )
+        }
+
+        deleteExpiredIncomeNotifications(db, expireDate = incomeNotificationExpireDate, limit = 2)
+
+        assertEquals(1, rowCount("income_notification"))
+    }
+
+    @Test
+    fun `deleteExpiredData removes income notifications after ten years`() {
+        val adultId = insertAdult()
+        insertIncomeNotification(
+            adultId,
+            HelsinkiDateTime.of(incomeNotificationExpireDate.minusDays(1), LocalTime.of(2, 0)),
+        )
+        val retainedId =
+            insertIncomeNotification(
+                adultId,
+                HelsinkiDateTime.of(incomeNotificationExpireDate.plusDays(2), LocalTime.of(2, 0)),
+            )
+
+        withLimit(1000) {
+            dataRemovalService.deleteExpiredData(db, clock, AsyncJob.DeleteExpiredData)
+        }
+
+        assertEquals(setOf(retainedId), survivingIncomeNotificationIds())
     }
 }
