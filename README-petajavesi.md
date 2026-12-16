@@ -123,12 +123,13 @@ Vanhaa imagea ei saa käynnistää arvolla `EVAKA_MUNICIPALITY=petajavesi`, kosk
 ## Upstream-päivityksen tarkistuslista
 
 1. `git merge <tag>`. Upstreamin tiedostoissa pidetään upstreamin versio; vain poikkeuslistan tiedostot
-   (`Main.kt`, `AsyncJobConfig.kt`, `CityLogo.tsx`, `Header.tsx`, `Footer.tsx`, `Invoices.tsx`) sovitetaan käsin.
+   (`Main.kt`, `CityLogo.tsx`, `Header.tsx`, `Footer.tsx`, `Invoices.tsx`) sovitetaan käsin.
 2. Aja `bin/compare-templates.sh -p` ennen tagitiedoston päivitystä. Skripti näyttää Espoon pohjiin tulleet
    muutokset ja merkitsee ne, joilla on vastine Petäjäveden pohjissa. Siirrä käsin ne muutokset, jotka koskevat
    pohjien tietomallia tai rakennetta. Espoon omia tekstimuutoksia ei siirretä.
 3. Päivitä `.petajavesi-upstream-tag` ja aja `bin/check-upstream-drift.sh`. Uusi eroava upstream-tiedosto joko
-   palautetaan tai lisätään perusteltuna poikkeuslistalle.
+   palautetaan tai lisätään perusteltuna poikkeuslistalle. Jos poikkeuslistan tiedostossa hyväksyttiin
+   upstreamin versio eikä se enää eroa tagista, sen rivi poistetaan tiedostosta `.petajavesi-exceptions`.
 4. Jos laskutiedoston golden-testi epäonnistuu, upstream on muuttanut laskun tietomallia tai generaattorin
    syötettä. Katselmoi ero (testi nimeää tavun ja rivin) ja päivitä odotustiedosto vain tietoisesti.
 5. Vertaa upstreamin muutokset kopioituihin luokkiin: `EvakaEmailMessageProvider` →
