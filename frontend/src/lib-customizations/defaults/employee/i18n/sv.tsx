@@ -2310,7 +2310,7 @@ export const sv: typeof fi = {
           attendees: 'Händelsens deltagare',
           attendeesPlaceholder: 'Välj...',
           eventTitle: 'Händelsens rubrik',
-          eventTitlePlaceholder: 'Max. 30 tecken',
+          eventTitlePlaceholder: 'Max. 50 tecken',
           description: 'Händelsens beskrivning',
           descriptionPlaceholder:
             'Korta instruktioner till vårdnadshavaren, t.ex. klockslag, vad som ska packas med',
@@ -2343,7 +2343,7 @@ export const sv: typeof fi = {
           surveySummaryCalendarLabel: 'Ytterligare information',
           surveySummaryInfo:
             'Denna text visas för vårdnadshavaren i samband med förfrågan. Du kan berätta ytterligare information om samtalen, till exempel ankomstinstruktioner eller den tid som reserverats för samtalet.',
-          surveySubjectPlaceholder: 'Högst 30 tecken',
+          surveySubjectPlaceholder: 'Högst 50 tecken',
           surveySummaryPlaceholder: 'Skriv ytterligare information',
           surveyDiscussionTimesTitle: 'Samtalstider',
           surveyInviteeTitle: 'Deltagare',
@@ -4210,6 +4210,7 @@ export const sv: typeof fi = {
     koskiErrors: {
       title: 'Koski-fel',
       description: 'Fel som inträffat vid Koski-dataöverföringar',
+      includeOver8y: 'Visa barn över 8 år',
       age: 'Felets ålder (dagar)',
       child: 'Barn',
       unit: 'Enhet',
@@ -4223,11 +4224,8 @@ export const sv: typeof fi = {
     },
     vardaChildErrors: {
       title: 'Varda-barnfel',
-      ma003: {
-        include: 'Inkludera MA003-fel',
-        exclude: 'Dölj MA003-fel',
-        only: 'Visa endast MA003-fel'
-      },
+      showMA003Errors: 'Visa MA003-fel',
+      includeOver8y: 'Visa barn över 8 år',
       description: 'Fel som inträffat vid uppdatering av Varda-barn',
       updated: 'Senast uppdaterad',
       age: 'Ålder (dagar)',
