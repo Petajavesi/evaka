@@ -17,11 +17,11 @@
   "dependencies": {
     "@node-saml/node-saml": "5.1.0",
     "axios": "1.18.1",
-    "connect-redis": "9.0.0",
+    "connect-redis": "10.0.0",
     "cookie-parser": "1.4.7",
     "cookie-signature": "1.2.2",
     "date-fns": "4.4.0",
-    "dd-trace": "6.4.0",
+    "dd-trace": "6.7.0",
     "express": "5.2.1",
     "express-basic-auth": "1.2.1",
     "express-http-proxy": "2.1.2",
@@ -54,11 +54,11 @@
     "@types/split2": "4.2.3",
     "@types/tough-cookie": "4.0.5",
     "@types/xml2js": "0.4.14",
-    "concurrently": "10.0.3",
+    "concurrently": "10.0.4",
     "nock": "14.0.16",
     "node-forge": "1.4.0",
-    "oxfmt": "0.59.0",
-    "oxlint": "1.74.0",
+    "oxfmt": "0.61.0",
+    "oxlint": "1.76.0",
     "oxlint-tsgolint": "7.0.2001",
     "tough-cookie": "6.0.2",
     "typescript": "7.0.2",
@@ -67,7 +67,7 @@
     "xml2js": "0.6.2"
   },
   "resolutions": {
-    "tar": "7.5.21"
+    "tar": "7.5.22"
   },
   "engines": {
     "node": ">= 22.18.0"
