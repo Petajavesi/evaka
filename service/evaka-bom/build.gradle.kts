@@ -11,7 +11,7 @@ dependencies {
         api("ch.qos.logback.access:logback-access-tomcat:2.0.14")
         api("com.auth0:java-jwt:4.6.0")
         api("com.github.kagkarlsson:db-scheduler:16.12.0")
-        api("com.github.mwiede:jsch:2.28.5")
+        api("com.github.mwiede:jsch:2.28.6")
         api("com.google.guava:guava:33.6.0-jre")
         api("com.networknt:json-schema-validator:3.0.6")
         api("com.zaxxer:HikariCP:7.1.0")
@@ -33,7 +33,7 @@ dependencies {
         api(libs.flyway.database.postgresql)
         api("org.glassfish.jaxb:jaxb-runtime:4.0.9")
         api("org.jetbrains:annotations:26.1.0")
-        api("org.jsoup:jsoup:1.22.2")
+        api("org.jsoup:jsoup:1.23.1")
         api(libs.mockito.core)
         api(libs.mockito.junit.jupiter)
         api("org.mockito.kotlin:mockito-kotlin:6.3.0")
@@ -55,21 +55,25 @@ dependencies {
         api("org.apache.groovy:groovy") { version { strictly("5.0.3") } }
 
         // These constraints are needed for CVE fixes
-        api("com.fasterxml.jackson.core:jackson-databind:2.22.1")
+        api("org.apache.httpcomponents.client5:httpclient5:5.6.3")
+        api("org.apache.httpcomponents.core5:httpcore5:5.4.3")
+        api("org.apache.httpcomponents.core5:httpcore5-h2:5.4.3")
+        api("org.apache.logging.log4j:log4j-api:2.25.5")
+        api("org.apache.neethi:neethi:3.2.3")
         api("org.apache.tomcat.embed:tomcat-embed-core:11.0.24")
         api("org.apache.tomcat.embed:tomcat-embed-websocket:11.0.24")
+        api("com.fasterxml.jackson.core:jackson-databind:2.22.1")
         api("org.postgresql:postgresql:42.7.13")
-        api("org.apache.neethi:neethi:3.2.3")
     }
 
     api(platform("tools.jackson:jackson-bom:3.2.1"))
     api(platform("com.squareup.okhttp3:okhttp-bom:5.4.0"))
     api(platform("io.opentelemetry:opentelemetry-bom:1.64.0"))
     api(platform("io.netty:netty-bom:4.2.16.Final"))
-    api(platform("org.apache.cxf:cxf-bom:4.2.2"))
+    api(platform("org.apache.cxf:cxf-bom:4.2.3"))
     api(platform("org.jdbi:jdbi3-bom:3.54.0"))
     api(platform(libs.kotlin.bom))
     api(platform("org.junit:junit-bom:6.1.2"))
     api(platform(libs.spring.boot.dependencies))
-    api(platform("software.amazon.awssdk:bom:2.49.4"))
+    api(platform("software.amazon.awssdk:bom:2.51.0"))
 }

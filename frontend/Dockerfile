@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.25.0
+# syntax=docker/dockerfile:1.26.0
 # SPDX-FileCopyrightText: 2017-2026 City of Espoo
 #
 # SPDX-License-Identifier: LGPL-2.1-or-later
@@ -7,7 +7,7 @@ ARG NGINX_VERSION=1.31.3
 
 # ---------- Base ----------
 
-FROM node:24.18.0-trixie-slim AS base
+FROM node:24.18.1-trixie-slim AS base
 ARG CACHE_BUST
 
 USER root

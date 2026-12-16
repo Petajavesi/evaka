@@ -870,7 +870,7 @@ export const fi = {
         },
         otherAssistanceMeasureType: {
           TRANSPORT_BENEFIT: 'Kuljetusetu (esioppilailla Koski-tieto)',
-          ACCULTURATION_SUPPORT: 'Lapsen kotoutumisen tuki (ELY)',
+          ACCULTURATION_SUPPORT: 'Lapsen kotoutumisen tuki (EVK)',
           ANOMALOUS_EDUCATION_START: 'Opetuksen poikkeava aloittamisajankohta',
           CHILD_DISCUSSION_OFFERED: 'Lapset puheeksi tarjottu',
           CHILD_DISCUSSION_HELD: 'Lapset puheeksi pidetty',
@@ -3383,7 +3383,7 @@ export const fi = {
       BILLABLE: 'Varhaiskasvatus (maksullinen)'
     },
     modifiedByStaff: 'Henkilökunta',
-    modifiedByCitizen: 'Huoltaja',
+    modifiedByCitizen: (name: string) => `${name} (huoltaja)`,
     modal: {
       absenceSectionLabel: 'Poissaolon syy',
       placementSectionLabel: 'Toimintamuoto, jota poissaolo koskee',
@@ -3423,8 +3423,6 @@ export const fi = {
     absence: 'Poissaolo',
     reservation: 'Varaus',
     present: 'Läsnä',
-    guardian: 'Huoltaja',
-    staff: 'Henkilökunta',
     dailyServiceTime: 'Sopimusaika'
   },
   placementDraft: {
@@ -3582,6 +3580,7 @@ export const fi = {
       over3y: '3+',
       age: 'Ikä',
       dateOfBirth: 'Syntymäaika',
+      yearOfBirth: 'Syntymävuosi',
       attendanceType: 'Läsnäolo',
       attendanceTypes: {
         RESERVATION: 'Varaus',
