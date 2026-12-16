@@ -1873,8 +1873,8 @@ export default {
         <P $noMargin>
           Samassa taloudessa asuvien aikuisten ja lasten määrä vaikuttaa
           asiakasmaksuihin. Jos perheen tiedoissa on tapahtunut muutos, ole
-          yhteydessä asiakasmaksutiimiin, sähköposti{' '}
-          <a href="mailto:vaka.maksut@espoo.fi">vaka.maksut@espoo.fi</a>.
+          yhteydessä laskentasihteeriin, sähköposti{' '}
+          <a href="mailto:sari.salonen@petajavesi.fi">sari.salonen@petajavesi.fi</a>.
         </P>
       ),
       summary: (adults: number, children: number) =>

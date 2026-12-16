@@ -1869,7 +1869,7 @@ const sv: Translations = {
           Antalet vuxna och barn som bor i samma hushåll påverkar
           klientavgifterna. Om uppgifterna om familjen har ändrats, kontakta
           enheten för klientavgifter, e-post{' '}
-          <a href="mailto:vaka.maksut@espoo.fi">vaka.maksut@espoo.fi</a>.
+          <a href="mailto:sari.salonen@petajavesi.fi">sari.salonen@petajavesi.fi</a>.
         </P>
       ),
       summary: (adults: number, children: number) =>

@@ -1904,7 +1904,7 @@ const en: Translations = {
           The number of adults and children living in the same household affects
           the client fees. If your family details have changed, please contact
           the client fee unit, email{' '}
-          <a href="mailto:vaka.maksut@espoo.fi">vaka.maksut@espoo.fi</a>.
+          <a href="mailto:sari.salonen@petajavesi.fi">sari.salonen@petajavesi.fi</a>.
         </P>
       ),
       summary: (adults: number, children: number) =>
