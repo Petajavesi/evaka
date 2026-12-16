@@ -60,6 +60,8 @@ data class EvakaEnv(
     val passwordBlacklistDirectory: String?,
     val placementToolServiceNeedOptionId: ServiceNeedOptionId?,
     val newBrowserLoginEmailEnabled: Boolean,
+    val webAuthnRpId: String?,
+    val webAuthnOrigin: String?,
     val staffAttendanceDriftMinutes: Duration,
     val decisionReasoningGenericRemovalEnabled: Boolean,
     val decisionReasoningEnabled: Boolean,
@@ -118,6 +120,8 @@ data class EvakaEnv(
                     },
                 newBrowserLoginEmailEnabled =
                     env.lookup("evaka.new_browser_login_email.enabled") ?: false,
+                webAuthnRpId = env.lookup("evaka.webauthn.rp_id"),
+                webAuthnOrigin = env.lookup("evaka.webauthn.origin"),
                 staffAttendanceDriftMinutes =
                     Duration.ofMinutes(
                         env.lookup("evaka.integration.staff_attendance_drift_minutes") ?: 5
@@ -478,6 +482,8 @@ data class SfiPrintingEnv(
     val billingId: String,
     /** Billing password, if required by the printing provider */
     val billingPassword: Sensitive<String>?,
+    /** Optional costpool identifier sent to the printing provider */
+    val costPool: String? = null,
 ) {
     companion object {
         fun fromEnvironment(env: Environment) =
@@ -486,6 +492,7 @@ data class SfiPrintingEnv(
                 billingPassword =
                     env.lookup<String?>("evaka.integration.sfi.printing.billing.password")
                         ?.let(::Sensitive),
+                costPool = env.lookup("evaka.integration.sfi.printing.billing.costpool"),
             )
     }
 }

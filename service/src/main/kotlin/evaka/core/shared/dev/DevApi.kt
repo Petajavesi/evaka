@@ -6,6 +6,7 @@ package evaka.core.shared.dev
 
 import com.fasterxml.jackson.annotation.JsonIgnore
 import evaka.core.AuditContext
+import evaka.core.CitizenCalendarEnv
 import evaka.core.EvakaEnv
 import evaka.core.ExcludeCodeGen
 import evaka.core.Sensitive
@@ -219,6 +220,7 @@ class DevApi(
     private val decisionService: DecisionService,
     private val documentClient: DocumentService,
     private val env: EvakaEnv,
+    private val citizenCalendarEnv: CitizenCalendarEnv,
     private val emailMessageProvider: IEmailMessageProvider,
     private val invoiceGenerator: InvoiceGenerator,
     private val featureConfig: FeatureConfig,
@@ -851,9 +853,9 @@ UPDATE placement SET end_date = ${bind(req.endDate)}, termination_requested_date
         db.connect { dbc ->
             dbc.transaction { tx ->
                 val user = AuthenticatedUser.SystemInternalUser
-                personService.getUpToDatePersonFromVtj(tx, user, person)
-                personService.getGuardians(tx, user, now, person)
-                personService.getPersonWithChildren(tx, user, now, person)
+                val _ = personService.getUpToDatePersonFromVtj(tx, user, person)
+                val _ = personService.getGuardians(tx, user, now, person)
+                val _ = personService.getPersonWithChildren(tx, user, now, person)
             }
         }
     }
@@ -1071,6 +1073,7 @@ UPDATE placement SET end_date = ${bind(req.endDate)}, termination_requested_date
                     AuditContext(),
                     body,
                     featureConfig.citizenReservationThresholdHours,
+                    citizenCalendarEnv.calendarOpenBeforePlacementDays,
                     plannedAbsenceEnabledForHourBasedServiceNeeds = true,
                 )
             }
@@ -1716,7 +1719,7 @@ UPDATE person SET email=${bind(body.email)} WHERE id=${bind(body.personId)}
         db.connect { dbc ->
             dbc.transaction { tx ->
                 tx.updateLastStrongLogin(clock.now(), id)
-                tx.updateWeakLoginCredentials(clock.now(), id, request.username, password)
+                val _ = tx.updateWeakLoginCredentials(clock.now(), id, request.username, password)
             }
         }
     }
@@ -2717,6 +2720,7 @@ data class DevSfiMessageEvent(
     val eventType: EventType,
     val createdAt: HelsinkiDateTime = HelsinkiDateTime.now(),
     val updatedAt: HelsinkiDateTime = HelsinkiDateTime.now(),
+    val eventTime: HelsinkiDateTime = HelsinkiDateTime.now(),
 )
 
 data class DevHolidayQuestionnaire(

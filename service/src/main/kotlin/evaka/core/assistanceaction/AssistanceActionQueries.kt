@@ -52,11 +52,12 @@ RETURNING id
     return getAssistanceActionById(id)
 }
 
+@IgnorableReturnValue
 fun Database.Transaction.insertAssistanceActionOptionRefs(
     actionId: AssistanceActionId,
     options: Set<String>,
-): IntArray =
-    executeBatch(options) {
+) =
+    executeBatchAndReturnCounts(options) {
         sql(
             """
 INSERT INTO assistance_action_option_ref (action_id, option_id)
@@ -66,9 +67,13 @@ ON CONFLICT DO NOTHING
         )
     }
 
-fun Database.Read.getAssistanceActionById(id: AssistanceActionId): AssistanceAction = createQuery {
-    sql(
-        """
+fun Database.Read.getAssistanceActionById(id: AssistanceActionId): AssistanceAction =
+    getAssistanceActionByIdOrNull(id) ?: throw NotFound("Assistance action $id not found")
+
+fun Database.Read.getAssistanceActionByIdOrNull(id: AssistanceActionId): AssistanceAction? =
+    createQuery {
+        sql(
+            """
 SELECT aa.id, child_id, start_date, end_date, array_remove(array_agg(value), null) AS actions, other_action,
     aa.modified_at,
     e.id AS modified_by_id,
@@ -81,9 +86,9 @@ LEFT JOIN evaka_user e ON aa.modified_by = e.id
 WHERE aa.id = ${bind(id)}
 GROUP BY aa.id, child_id, start_date, end_date, other_action, aa.modified_at, e.id, e.name, e.type
 """
-    )
-}
-    .exactlyOne()
+        )
+    }
+    .exactlyOneOrNull()
 
 fun Database.Read.getAssistanceActionsByChild(
     childId: ChildId,
@@ -114,9 +119,10 @@ fun Database.Transaction.updateAssistanceAction(
     id: AssistanceActionId,
     data: AssistanceActionRequest,
 ): AssistanceAction {
-    createQuery {
-        sql(
-            """
+    val _ =
+        createQuery {
+            sql(
+                """
 UPDATE assistance_action SET 
     start_date = ${bind(data.startDate)},
     end_date = ${bind(data.endDate)},
@@ -126,9 +132,10 @@ UPDATE assistance_action SET
 WHERE id = ${bind(id)}
 RETURNING id
 """
-        )
-    }
-        .exactlyOneOrNull<AssistanceActionId>() ?: throw NotFound("Assistance action $id not found")
+            )
+        }
+            .exactlyOneOrNull<AssistanceActionId>()
+            ?: throw NotFound("Assistance action $id not found")
 
     deleteAssistanceActionOptionRefsByActionId(id, data.actions)
     insertAssistanceActionOptionRefs(id, data.actions)
@@ -141,28 +148,31 @@ fun Database.Transaction.shortenOverlappingAssistanceAction(
     now: HelsinkiDateTime,
     childId: ChildId,
     startDate: LocalDate,
-) {
-    execute {
+): List<Pair<AssistanceActionId, LocalDate>> {
+    return createQuery {
         sql(
             """
 UPDATE assistance_action 
 SET end_date = ${bind(startDate)} - interval '1 day', modified_at = ${bind(now)}, modified_by = ${bind(user.evakaUserId)}
 WHERE child_id = ${bind(childId)} AND daterange(start_date, end_date, '[]') @> ${bind(startDate)} AND start_date <> ${bind(startDate)}
-RETURNING *
+RETURNING id, start_date
 """
         )
     }
+        .toList { column<AssistanceActionId>("id") to column<LocalDate>("start_date") }
 }
 
 fun Database.Transaction.deleteAssistanceAction(id: AssistanceActionId) {
-    val deleted = execute { sql("DELETE FROM assistance_action WHERE id = ${bind(id)}") }
+    val deleted = executeAndReturnCount {
+        sql("DELETE FROM assistance_action WHERE id = ${bind(id)}")
+    }
     if (deleted == 0) throw NotFound("Assistance action $id not found")
 }
 
 fun Database.Transaction.deleteAssistanceActionOptionRefsByActionId(
     actionId: AssistanceActionId,
     excluded: Set<String>,
-): Int = execute {
+) = execute {
     sql(
         """
 DELETE FROM assistance_action_option_ref

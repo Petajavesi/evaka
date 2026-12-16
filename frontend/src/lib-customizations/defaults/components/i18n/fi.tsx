@@ -188,8 +188,8 @@ const components: Translations = {
     generic: 'Tarkista'
   },
   metadata: {
-    title: 'Arkistoitava metadata',
-    notFound: 'Asiakirjalle ei ole arkistoitavaa metadataa',
+    title: 'Asianhallinnan metadata',
+    notFound: 'Asiakirjalle ei ole asianhallinnan metadataa',
     case: 'Asia',
     caseIdentifier: 'Asiatunnus',
     processName: 'Asiaprosessi',
@@ -218,6 +218,7 @@ const components: Translations = {
     },
     sfiDelivery: {
       label: 'Suomi.fi -toimitukset',
+      readAt: 'avattu',
       method: {
         ELECTRONIC: 'Sähköisesti',
         PAPER_MAIL: 'Postitse',

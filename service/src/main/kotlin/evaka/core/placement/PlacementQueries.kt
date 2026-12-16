@@ -117,6 +117,23 @@ WHERE child_id = ANY(${bind(childIds)}) AND daterange(start_date, end_date, '[]'
 }
     .toSet<ChildId>()
 
+fun Database.Read.getChildIdsWithVoucherPlacementAt(
+    childIds: Collection<ChildId>,
+    date: LocalDate,
+): Set<ChildId> = createQuery {
+    sql(
+        """
+SELECT DISTINCT p.child_id
+FROM placement p
+JOIN daycare d ON d.id = p.unit_id
+WHERE p.child_id = ANY(${bind(childIds)})
+  AND daterange(p.start_date, p.end_date, '[]') @> ${bind(date)}
+  AND d.provider_type = 'PRIVATE_SERVICE_VOUCHER'
+"""
+    )
+}
+    .toSet<ChildId>()
+
 fun Database.Read.getPlacementsForChildrenAt(
     childIds: Set<ChildId>,
     date: LocalDate,
@@ -130,6 +147,7 @@ fun Database.Read.getPlacementsForChildrenAt(
         )
         .associateBy { it.childId }
 
+@IgnorableReturnValue
 fun Database.Transaction.insertPlacement(
     type: PlacementType,
     childId: ChildId,
@@ -186,6 +204,7 @@ RETURNING *
 }
 
 /** Derive a new placement from an existing one, allowing to change the type and dates */
+@IgnorableReturnValue
 fun Database.Transaction.insertDerivedPlacement(
     placement: Placement,
     newType: PlacementType,
@@ -327,6 +346,7 @@ data class CancelPlacementResult(
     val endDate: LocalDate,
 )
 
+@IgnorableReturnValue
 fun Database.Transaction.cancelPlacement(
     modifiedAt: HelsinkiDateTime,
     modifiedBy: EvakaUserId,
@@ -901,6 +921,7 @@ fun Database.Read.getGroupPlacementChildren(
         .toList<ChildId>()
 }
 
+@IgnorableReturnValue
 fun Database.Transaction.createGroupPlacement(
     placementId: PlacementId,
     groupId: GroupId,
@@ -919,6 +940,7 @@ RETURNING id
         .exactlyOne<GroupPlacementId>()
 }
 
+@IgnorableReturnValue
 fun Database.Transaction.updateGroupPlacementStartDate(
     id: GroupPlacementId,
     startDate: LocalDate,
@@ -931,6 +953,7 @@ fun Database.Transaction.updateGroupPlacementStartDate(
         .exactlyOneOrNull<GroupPlacementId>() != null
 }
 
+@IgnorableReturnValue
 fun Database.Transaction.updateGroupPlacementEndDate(
     id: GroupPlacementId,
     endDate: LocalDate,
@@ -943,6 +966,7 @@ fun Database.Transaction.updateGroupPlacementEndDate(
         .exactlyOneOrNull<GroupPlacementId>() != null
 }
 
+@IgnorableReturnValue
 fun Database.Transaction.deleteGroupPlacement(id: GroupPlacementId): Boolean {
     val dgPlacement = getDaycareGroupPlacement(id)
     if (dgPlacement != null) {

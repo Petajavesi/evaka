@@ -30,6 +30,7 @@ import type { PartnershipId } from './shared'
 import type { PersonEmailVerificationId } from './shared'
 import type { PersonId } from './shared'
 import type { ProviderType } from './daycare'
+import type { UiLanguage } from './shared'
 import type { UserRole } from './shared'
 
 /**
@@ -52,6 +53,7 @@ export interface CitizenUserDetails {
   postOffice: string
   postalCode: string
   preferredName: string
+  preferredUiLanguage: UiLanguage | null
   streetAddress: string
   weakLoginUsername: string | null
 }
@@ -397,6 +399,14 @@ export interface FamilyOverviewPerson {
 }
 
 /**
+* Generated from evaka.core.pis.controllers.PasskeyControllerCitizen.FinishPasskeyRegistrationRequest
+*/
+export interface FinishPasskeyRegistrationRequest {
+  credential: string
+  name: string
+}
+
+/**
 * Generated from evaka.core.pis.controllers.FosterParentRelationship
 */
 export interface FosterParentRelationship {
@@ -534,6 +544,13 @@ export interface PartnershipUpdateRequest {
 export interface PartnershipWithPermittedActions {
   data: Partnership
   permittedActions: Action.Partnership[]
+}
+
+/**
+* Generated from evaka.core.pis.controllers.PasskeyControllerCitizen.PasskeyRegistrationOptions
+*/
+export interface PasskeyRegistrationOptions {
+  credentialsCreate: string
 }
 
 /**
@@ -782,6 +799,20 @@ export interface TemporaryEmployee {
   hasStaffOccupancyEffect: boolean
   lastName: string
   pinCode: PinCode | null
+}
+
+/**
+* Generated from evaka.core.pis.controllers.PasskeyControllerCitizen.UpdatePasskeyNameRequest
+*/
+export interface UpdatePasskeyNameRequest {
+  name: string
+}
+
+/**
+* Generated from evaka.core.pis.controllers.PersonalDataControllerCitizen.UpdatePreferredUiLanguageRequest
+*/
+export interface UpdatePreferredUiLanguageRequest {
+  preferredUiLanguage: UiLanguage
 }
 
 /**

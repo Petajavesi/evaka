@@ -57,6 +57,7 @@ import evaka.core.shared.PreschoolAssistanceId
 import evaka.core.shared.PreschoolTermId
 import evaka.core.shared.ServiceApplicationId
 import evaka.core.shared.ServiceNeedId
+import evaka.core.shared.TitaniaConflictId
 import evaka.core.shared.VoucherValueDecisionId
 import evaka.core.shared.auth.UserRole.ADMIN
 import evaka.core.shared.auth.UserRole.DIRECTOR
@@ -562,9 +563,14 @@ sealed interface Action {
             UPDATE_PERSONAL_DATA(IsCitizen(allowWeakLogin = false).self()),
             READ_NOTIFICATION_SETTINGS(IsCitizen(allowWeakLogin = true).self()),
             UPDATE_NOTIFICATION_SETTINGS(IsCitizen(allowWeakLogin = true).self()),
+            UPDATE_PREFERRED_UI_LANGUAGE(IsCitizen(allowWeakLogin = true).self()),
             UPDATE_WEAK_LOGIN_CREDENTIALS(IsCitizen(allowWeakLogin = false).self()),
             READ_EMAIL_VERIFICATION_STATUS(IsCitizen(allowWeakLogin = true).self()),
-            VERIFY_EMAIL(IsCitizen(allowWeakLogin = false).self());
+            VERIFY_EMAIL(IsCitizen(allowWeakLogin = false).self()),
+            READ_PASSKEYS(IsCitizen(allowWeakLogin = true).self()),
+            ADD_PASSKEY(IsCitizen(allowWeakLogin = false).self()),
+            DELETE_PASSKEY(IsCitizen(allowWeakLogin = false).self()),
+            UPDATE_PASSKEY_NAME(IsCitizen(allowWeakLogin = false).self());
 
             override fun toString(): String = "${javaClass.name}.$name"
         }
@@ -1929,6 +1935,14 @@ sealed interface Action {
                 .withUnitFeatures(PilotFeature.SERVICE_APPLICATIONS)
                 .inPlacementUnitOfChildOfServiceApplication(),
         );
+
+        override fun toString(): String = "${javaClass.name}.$name"
+    }
+
+    enum class TitaniaError(
+        override vararg val defaultRules: ScopedActionRule<in TitaniaConflictId>
+    ) : ScopedAction<TitaniaConflictId> {
+        DELETE(HasGlobalRole(ADMIN), HasUnitRole(UNIT_SUPERVISOR).inUnitOfTitaniaErrorEmployee());
 
         override fun toString(): String = "${javaClass.name}.$name"
     }

@@ -173,6 +173,8 @@ dependencies {
     implementation("org.jsoup:jsoup")
     implementation("org.apache.commons:commons-csv")
     implementation("org.unbescape:unbescape:1.1.6.RELEASE")
+    implementation("com.yubico:webauthn-server-core")
+    implementation("com.github.ua-parser:uap-java")
 
     // JUnit
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -190,6 +192,7 @@ dependencies {
     testImplementation("org.junit-pioneer:junit-pioneer:2.3.0")
     testImplementation("org.wiremock.integrations:wiremock-spring-boot:4.2.2")
 
+    integrationTestImplementation("com.upokecenter:cbor")
     integrationTestImplementation("org.apache.cxf:cxf-rt-frontend-jaxws")
     integrationTestImplementation("org.apache.cxf:cxf-rt-transports-http")
     integrationTestImplementation("org.apache.cxf:cxf-rt-transports-http-jetty")
@@ -215,14 +218,18 @@ allprojects {
             jvmTarget = JvmTarget.fromTarget(libs.versions.java.get())
             allWarningsAsErrors = true
             freeCompilerArgs =
-                listOf(
-                    // Workaround for a bug that will be fixed in the next Kotlin release
-                    // https://youtrack.jetbrains.com/issue/KT-78352
-                    "-Xwarning-level=IDENTITY_SENSITIVE_OPERATIONS_WITH_VALUE_TYPE:disabled",
-
+                listOfNotNull(
                     // This will become the default in the future
                     // https://kotlinlang.org/docs/whatsnew2020.html#data-class-copy-function-to-have-the-same-visibility-as-constructor
                     "-Xconsistent-data-class-copy-visibility",
+
+                    // Warnings from discarded return values
+                    // https://kotlinlang.org/docs/unused-return-value-checker.html
+                    if (name.lowercase().contains("integrationtest")) null
+                    else {
+                        "-Xreturn-value-checker=full"
+                    },
+                    "-Xallow-returns-result-of",
                 )
         }
     }
